@@ -171,7 +171,7 @@ impl Context {
         })?;
         if root.config.scope == Scope::AllUsers && !self.as_root {
             anyhow::bail!(
-                "{} is set up for all users and belongs to root: run ajar-connectors with sudo",
+                "{} is set up for all users and belongs to root: run `ajar-connectors` with sudo",
                 root.path().display()
             );
         }

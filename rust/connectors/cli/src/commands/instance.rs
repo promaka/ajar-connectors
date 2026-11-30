@@ -153,7 +153,7 @@ pub fn status(ctx: &Context, prompt: &mut Prompt) -> anyhow::Result<()> {
     let root = ctx.root()?;
     let instances = Instance::load_all(root)?;
     if instances.is_empty() {
-        prompt.say("No instances yet: ajar-connectors join <invite> creates one.")?;
+        prompt.say("No instances yet: `ajar-connectors join <invite>` creates one.")?;
         return Ok(());
     }
     for instance in &instances {
@@ -276,7 +276,7 @@ pub fn remove(ctx: &Context, prompt: &mut Prompt, args: RemoveArgs) -> anyhow::R
         root.instance_dir(&connector_id).display()
     ));
     if !prompt.confirm(&plan, args.yes)? {
-        prompt.say("Nothing was changed.")?;
+        prompt.note("Nothing was changed.")?;
         return Ok(());
     }
     instance.remove()?;

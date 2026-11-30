@@ -132,7 +132,7 @@ pub fn install(ctx: &Context, prompt: &mut Prompt, args: InstallArgs) -> anyhow:
     let mut plan = Plan::default();
     plan.add_step(install_step(&found));
     if !prompt.confirm(&plan, args.yes)? {
-        prompt.say("Nothing was changed.")?;
+        prompt.note("Nothing was changed.")?;
         return Ok(());
     }
     let dir = crate::connectors::install(root, &found)?;
@@ -141,7 +141,7 @@ pub fn install(ctx: &Context, prompt: &mut Prompt, args: InstallArgs) -> anyhow:
         found.version,
         dir.display()
     ))?;
-    prompt.say("Next: ajar-connectors join <invite>.")?;
+    prompt.say("Next: `ajar-connectors join <invite>`.")?;
     Ok(())
 }
 
@@ -271,7 +271,7 @@ pub fn update(ctx: &Context, prompt: &mut Prompt, args: UpdateArgs) -> anyhow::R
         }
     }
     if !prompt.confirm(&plan, args.yes)? {
-        prompt.say("Nothing was changed.")?;
+        prompt.note("Nothing was changed.")?;
         return Ok(());
     }
 
@@ -304,8 +304,8 @@ pub fn update(ctx: &Context, prompt: &mut Prompt, args: UpdateArgs) -> anyhow::R
             Err(e) => {
                 prompt.warn(&format!(
                     "{connector_id} moved to {version} but did not start, so it is stopped: \
-                     {e:#}\nTo go back: ajar-connectors start {connector_id} --version \
-                     {old_version}"
+                     {e:#}\nTo go back: `ajar-connectors start {connector_id} --version \
+                     {old_version}`"
                 ))?;
                 not_started.push(connector_id.to_string());
             }
@@ -339,7 +339,8 @@ pub fn list(ctx: &Context, prompt: &mut Prompt, args: ListArgs) -> anyhow::Resul
         for (connector_type, version) in newest {
             prompt.say(&format!("  {connector_type} {version}"))?;
         }
-        prompt.say("Older versions install with ajar-connectors install <connector>@<version>.")?;
+        prompt
+            .say("Older versions install with `ajar-connectors install <connector>@<version>`.")?;
         return Ok(());
     };
 
@@ -371,9 +372,10 @@ pub fn list(ctx: &Context, prompt: &mut Prompt, args: ListArgs) -> anyhow::Resul
             })
             .map(|i| i.connector_id().to_string())
             .collect();
-        let used_by = match users.is_empty() {
-            true => String::new(),
-            false => format!(" (used by {})", users.join(", ")),
+        let used_by = if users.is_empty() {
+            String::new()
+        } else {
+            format!(" (used by {})", users.join(", "))
         };
         prompt.say(&format!(
             "  {} {}{used_by}",
@@ -393,7 +395,7 @@ pub fn list(ctx: &Context, prompt: &mut Prompt, args: ListArgs) -> anyhow::Resul
                     prompt.say(&format!("  {connector_type} {version}"))?;
                 }
                 prompt.say(
-                    "Older versions install with ajar-connectors install <connector>@<version>.",
+                    "Older versions install with `ajar-connectors install <connector>@<version>`.",
                 )?;
             }
             Err(reason) => {
@@ -443,7 +445,7 @@ pub fn uninstall(ctx: &Context, prompt: &mut Prompt, args: UninstallArgs) -> any
     let mut plan = Plan::default();
     plan.add_step(format!("remove {}", dir.display()));
     if !prompt.confirm(&plan, args.yes)? {
-        prompt.say("Nothing was changed.")?;
+        prompt.note("Nothing was changed.")?;
         return Ok(());
     }
     crate::connectors::uninstall(&dir)?;

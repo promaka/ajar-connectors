@@ -84,7 +84,7 @@ pub fn render(findings: &[Finding]) -> (String, bool) {
     out.push('\n');
     let failed = findings.iter().filter(|f| f.status == Status::Fail).count();
     let Some(first) = findings.iter().find(|f| f.status == Status::Fail) else {
-        out.push_str("Everything the doctor can check from here checks out.\n");
+        out.push_str("Everything that can be checked from here checks out.\n");
         out.push_str("If events still do not arrive, the refusal is on the operator's side:\n");
         out.push_str(
             "`ajar status` on Core shows what it accepted and refused from your source_id.\n",

@@ -508,9 +508,10 @@ impl StagedInstance {
                 dir.display()
             );
         }
-        let request_dir = match checked.carries_secrets() {
-            true => None,
-            false => Some(take_request_keys(root, &invite, &staged_dir)?),
+        let request_dir = if checked.carries_secrets() {
+            None
+        } else {
+            Some(take_request_keys(root, &invite, &staged_dir)?)
         };
         Ok(StagedInstance {
             staging,

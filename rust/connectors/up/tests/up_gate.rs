@@ -194,7 +194,7 @@ async fn producer_packet_runs_connector_to_governed_event() {
     assert!(out.status.success(), "ajar-up failed:\n{stdout}\n{stderr}");
     assert!(stdout.contains("packet verified"), "{stdout}");
     assert!(
-        stdout.contains("Everything the doctor can check"),
+        stdout.contains("Everything that can be checked"),
         "{stdout}"
     );
     assert!(stdout.contains("ready to run:"), "{stdout}");

@@ -45,34 +45,37 @@ pub fn run(ctx: &Context, prompt: &mut Prompt, args: SetupArgs) -> anyhow::Resul
         None => {
             let home_dir =
                 std::env::var_os("HOME").map(|home| Path::new(&home).join(".ajar-connectors"));
+            let all_users = format!("{ALL_USERS_DIR}, for all users");
+            let all_users = if as_root {
+                MenuOption::available(all_users, Some(PathBuf::from(ALL_USERS_DIR)))
+            } else {
+                MenuOption::unavailable(
+                    all_users,
+                    Some(PathBuf::from(ALL_USERS_DIR)),
+                    "needs root: rerun with sudo",
+                )
+            };
+            let current_user = if as_root {
+                MenuOption::unavailable(
+                    "~/.ajar-connectors, for the current user",
+                    None,
+                    "not as root, since it would belong to root",
+                )
+            } else if let Some(home_dir) = home_dir {
+                MenuOption::available(
+                    format!("{}, for the current user", home_dir.display()),
+                    Some(home_dir),
+                )
+            } else {
+                MenuOption::unavailable(
+                    "~/.ajar-connectors, for the current user",
+                    None,
+                    "HOME is not set",
+                )
+            };
             let options = [
-                match as_root {
-                    true => MenuOption::available(
-                        format!("{ALL_USERS_DIR}, for all users"),
-                        Some(PathBuf::from(ALL_USERS_DIR)),
-                    ),
-                    false => MenuOption::unavailable(
-                        format!("{ALL_USERS_DIR}, for all users"),
-                        Some(PathBuf::from(ALL_USERS_DIR)),
-                        "needs root: rerun with sudo",
-                    ),
-                },
-                match (&home_dir, as_root) {
-                    (Some(home_dir), false) => MenuOption::available(
-                        format!("{}, for the current user", home_dir.display()),
-                        Some(home_dir.clone()),
-                    ),
-                    (_, true) => MenuOption::unavailable(
-                        "~/.ajar-connectors, for the current user",
-                        None,
-                        "not as root, since it would belong to root",
-                    ),
-                    (None, false) => MenuOption::unavailable(
-                        "~/.ajar-connectors, for the current user",
-                        None,
-                        "HOME is not set",
-                    ),
-                },
+                all_users,
+                current_user,
                 MenuOption::available("another folder", None),
             ];
             match prompt.choose("Where should ajar-connectors live?", "--dir", &options)? {
@@ -126,7 +129,7 @@ pub fn run(ctx: &Context, prompt: &mut Prompt, args: SetupArgs) -> anyhow::Resul
         Scope::CurrentUser => plan.add_step("print the line that puts it on your PATH"),
     }
     if !prompt.confirm(&plan, args.yes)? {
-        prompt.say("Nothing was changed.")?;
+        prompt.note("Nothing was changed.")?;
         return Ok(());
     }
 
@@ -143,7 +146,7 @@ pub fn run(ctx: &Context, prompt: &mut Prompt, args: SetupArgs) -> anyhow::Resul
             std::os::unix::fs::symlink(&binary, link)
                 .with_context(|| format!("linking {ALL_USERS_LINK}"))?;
             prompt.say(&format!(
-                "Set up in {} for all users, who run ajar-connectors with sudo.",
+                "Set up in {} for all users, who run `ajar-connectors` with sudo.",
                 dir.display()
             ))?;
         }
@@ -155,8 +158,9 @@ pub fn run(ctx: &Context, prompt: &mut Prompt, args: SetupArgs) -> anyhow::Resul
             ))?;
         }
     }
-    prompt
-        .say("Next: ajar-connectors list --available, then ajar-connectors install <connector>.")?;
+    prompt.say(
+        "Next: `ajar-connectors list --available`, then `ajar-connectors install <connector>`.",
+    )?;
     Ok(())
 }
 

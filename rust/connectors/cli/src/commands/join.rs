@@ -117,7 +117,7 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
         .filter(|step| !(args.no_start && NETWORK_STEPS.contains(step)))
         .collect();
     if args.check {
-        prompt.say("Checked only: nothing was changed.")?;
+        prompt.note("Checked only: nothing was changed.")?;
         if !failed.is_empty() {
             anyhow::bail!("the preflight failed at {}", failed.join(", "));
         }
@@ -125,9 +125,10 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
     }
     if !blocking.is_empty() {
         let network_only = blocking.iter().all(|step| NETWORK_STEPS.contains(step));
-        let way_out = match network_only {
-            true => ", or join with --no-start to create the instance without starting it",
-            false => "",
+        let way_out = if network_only {
+            ", or join with --no-start to create the instance without starting it"
+        } else {
+            ""
         };
         anyhow::bail!(
             "the preflight failed at {}: fix the first FAIL above{way_out}",
@@ -152,7 +153,7 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
         plan.add_step(format!("delete {}", args.invite.display()));
     }
     if !prompt.confirm(&plan, args.yes)? {
-        prompt.say("Nothing was changed.")?;
+        prompt.note("Nothing was changed.")?;
         return Ok(());
     }
     let invite_held_keys = staged.invite_held_keys();
@@ -242,7 +243,7 @@ pub fn request(ctx: &Context, prompt: &mut Prompt, args: RequestArgs) -> anyhow:
         request_path.display()
     ));
     if !prompt.confirm(&plan, args.yes)? {
-        prompt.say("Nothing was changed.")?;
+        prompt.note("Nothing was changed.")?;
         return Ok(());
     }
     let (request, keys) =
