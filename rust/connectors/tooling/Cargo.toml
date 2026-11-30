@@ -11,6 +11,7 @@ authors.workspace = true
 publish = false
 
 [dependencies]
+crossterm.workspace = true
 ed25519-dalek.workspace = true
 getrandom.workspace = true
 hex.workspace = true

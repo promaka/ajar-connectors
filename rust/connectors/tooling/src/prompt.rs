@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Talking to the user: menus that show unavailable options with the reason, text and yes/no
 //! questions. Every question has a flag, and without a terminal the question is refused with
-//! that flag named.
+//! that flag named. On a terminal, menus and text questions open on a screen of their own under
+//! the command and the answers so far, menus take the arrow keys, and text between backticks is
+//! coloured; `NO_COLOR` turns colours off.
 
 use std::io::{BufRead, IsTerminal, StdinLock, Stdout, Write};
+use std::path::Path;
+
+use crossterm::cursor::{Hide, MoveTo, Show};
+use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
+use crossterm::style::{ContentStyle, Stylize};
+use crossterm::terminal::{Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen};
 
 pub struct MenuOption<T> {
     pub label: String,
@@ -46,13 +54,36 @@ pub struct Prompt<R = StdinLock<'static>, W = Stdout> {
     input: R,
     output: W,
     interactive: bool,
+    /// Menus and text questions open on a screen of their own: stdin and stdout are both a
+    /// terminal that can move the cursor.
+    full_screen: bool,
+    colour: bool,
+    /// The command as typed up to its first flag, such as `ajar setup`, at the top of the screen.
+    title: String,
+    /// The questions answered on a screen of their own so far, shown under the title.
+    answers: Vec<(String, String)>,
 }
 
 impl Prompt {
     /// Asks on stdin and stdout. Questions are refused when stdin is not a terminal.
     pub fn terminal() -> Prompt {
+        let interactive = std::io::stdin().is_terminal();
+        let output_is_terminal = is_capable_terminal(&std::io::stdout());
+        let mut args = std::env::args();
+        let program = args.next().unwrap_or_default();
+        let program = Path::new(&program)
+            .file_name()
+            .map_or(program.clone(), |name| name.to_string_lossy().into_owned());
+        let title = std::iter::once(program)
+            .chain(args.take_while(|arg| !arg.starts_with('-')))
+            .collect::<Vec<_>>()
+            .join(" ");
         Prompt {
-            interactive: std::io::stdin().is_terminal(),
+            interactive,
+            full_screen: interactive && output_is_terminal,
+            colour: output_is_terminal && colour_allowed(),
+            title,
+            answers: Vec::new(),
             input: std::io::stdin().lock(),
             output: std::io::stdout(),
         }
@@ -65,27 +96,65 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
     }
 
     pub fn say(&mut self, text: &str) -> Result<(), PromptError> {
+        Ok(writeln!(self.output, "{}", with_code(self.colour, text))?)
+    }
+
+    /// Says something of less weight, such as "Nothing was changed.", dimmed.
+    pub fn note(&mut self, text: &str) -> Result<(), PromptError> {
+        let text = paint(self.colour, text, ContentStyle::new().dim());
         Ok(writeln!(self.output, "{text}")?)
     }
 
     pub fn warn(&mut self, text: &str) -> Result<(), PromptError> {
-        Ok(writeln!(self.output, "warning: {text}")?)
+        let label = paint(self.colour, "warning:", ContentStyle::new().yellow().bold());
+        Ok(writeln!(
+            self.output,
+            "{label} {}",
+            with_code(self.colour, text)
+        )?)
     }
 
-    /// Shows every option, numbered, and returns the value picked. Picking an unavailable
-    /// option repeats its reason and asks again.
+    /// Shows every option and returns the value picked. On a terminal the arrow keys move
+    /// over the available options, and unavailable ones are dimmed with the reason. Otherwise
+    /// the options are numbered, and picking an unavailable one repeats its reason.
     pub fn choose<'a, T>(
         &mut self,
         question: &str,
         flag: &str,
         options: &'a [MenuOption<T>],
     ) -> Result<&'a T, PromptError> {
+        if options.iter().all(|option| option.unavailable.is_some()) {
+            let reasons: Vec<String> = options
+                .iter()
+                .filter_map(|option| {
+                    Some(format!(
+                        "{}: {}",
+                        option.label,
+                        option.unavailable.as_ref()?
+                    ))
+                })
+                .collect();
+            return Err(PromptError::NothingAvailable {
+                question: question.to_owned(),
+                reasons: reasons.join("; "),
+            });
+        }
         self.refuse_without_terminal(question, flag)?;
-        self.say(question)?;
+        if self.full_screen {
+            let picked = &options[self.choose_on_screen(question, options)?];
+            self.fold(question, &picked.label)?;
+            return Ok(&picked.value);
+        }
+        writeln!(self.output)?;
+        self.say(&paint(self.colour, question, ContentStyle::new().bold()))?;
         for (number, option) in (1..).zip(options) {
             let line = match &option.unavailable {
                 None => format!("  {number}) {}", option.label),
-                Some(reason) => format!("  {number}) {} (not available: {reason})", option.label),
+                Some(reason) => paint(
+                    self.colour,
+                    &format!("  {number}) {} (not available: {reason})", option.label),
+                    ContentStyle::new().dim(),
+                ),
             };
             self.say(&line)?;
         }
@@ -111,6 +180,65 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         }
     }
 
+    /// The menu on a screen of its own, drawn from the top after every key and resize, so long
+    /// lines wrap and a resized window draws it again. Returns the index picked.
+    fn choose_on_screen<T>(
+        &mut self,
+        question: &str,
+        options: &[MenuOption<T>],
+    ) -> Result<usize, PromptError> {
+        let hint = paint(
+            self.colour,
+            "↑/↓ move · Enter choose · Esc stop",
+            ContentStyle::new().dim(),
+        );
+        let mut cursor = options
+            .iter()
+            .position(|option| option.unavailable.is_none());
+        let _screen = FullScreen::enter()?;
+        loop {
+            self.draw_top(question)?;
+            for (index, option) in options.iter().enumerate() {
+                let line = if let Some(reason) = &option.unavailable {
+                    let line = format!("  {} (not available: {reason})", option.label);
+                    paint(self.colour, &line, ContentStyle::new().dim())
+                } else if cursor == Some(index) {
+                    let line = format!("> {}", option.label);
+                    paint(self.colour, &line, ContentStyle::new().cyan().bold())
+                } else {
+                    format!("  {}", option.label)
+                };
+                write!(self.output, "{line}\r\n")?;
+            }
+            write!(self.output, "\r\n{hint}")?;
+            self.output.flush()?;
+            let Event::Key(key) = crossterm::event::read()? else {
+                continue;
+            };
+            if key.kind != KeyEventKind::Press {
+                continue;
+            }
+            match key.code {
+                KeyCode::Esc => return Err(PromptError::Stopped(question.to_owned())),
+                KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    return Err(PromptError::Stopped(question.to_owned()))
+                }
+                KeyCode::Enter => {
+                    if let Some(index) = cursor {
+                        return Ok(index);
+                    }
+                }
+                KeyCode::Up | KeyCode::Char('k') => {
+                    cursor = cursor.map(|from| step(options, from, false))
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    cursor = cursor.map(|from| step(options, from, true))
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// Asks for text. An empty answer gives `default`, or asks again when there is none.
     pub fn ask(
         &mut self,
@@ -119,18 +247,113 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         default: Option<&str>,
     ) -> Result<String, PromptError> {
         self.refuse_without_terminal(question, flag)?;
+        if self.full_screen {
+            let answer = self.ask_on_screen(question, default)?;
+            self.fold(question, &answer)?;
+            return Ok(answer);
+        }
+        writeln!(self.output)?;
+        let bold = paint(self.colour, question, ContentStyle::new().bold());
         let shown = match default {
-            Some(default) => format!("{question} [{default}]: "),
-            None => format!("{question}: "),
+            Some(default) => format!("{bold} [{default}]: "),
+            None => format!("{bold}: "),
         };
         loop {
             let answer = self.read_answer(&shown, question)?;
-            match (answer.is_empty(), default) {
-                (false, _) => return Ok(answer),
-                (true, Some(default)) => return Ok(default.to_owned()),
-                (true, None) => self.say("an answer is needed")?,
+            if !answer.is_empty() {
+                return Ok(answer);
+            }
+            if let Some(default) = default {
+                return Ok(default.to_owned());
+            }
+            self.say("an answer is needed")?;
+        }
+    }
+
+    /// A text question on a screen of its own. Typing and Backspace edit the answer; the
+    /// terminal draws nothing itself in raw mode, so the line is drawn again after every key.
+    fn ask_on_screen(
+        &mut self,
+        question: &str,
+        default: Option<&str>,
+    ) -> Result<String, PromptError> {
+        let hint = match default {
+            Some(default) => format!("Enter keeps {default} · Esc stop"),
+            None => "Enter accept · Esc stop".to_owned(),
+        };
+        let hint = paint(self.colour, &hint, ContentStyle::new().dim());
+        let mut typed = String::new();
+        let mut needed = false;
+        let _screen = FullScreen::enter()?;
+        loop {
+            self.draw_top(question)?;
+            write!(self.output, "{hint}\r\n\r\n")?;
+            if needed {
+                write!(self.output, "an answer is needed\r\n")?;
+            }
+            write!(self.output, "> {typed}")?;
+            crossterm::queue!(self.output, Show)?;
+            self.output.flush()?;
+            let Event::Key(key) = crossterm::event::read()? else {
+                continue;
+            };
+            if key.kind != KeyEventKind::Press {
+                continue;
+            }
+            let control = key.modifiers.contains(KeyModifiers::CONTROL);
+            match key.code {
+                KeyCode::Esc => return Err(PromptError::Stopped(question.to_owned())),
+                KeyCode::Char('c') if control => {
+                    return Err(PromptError::Stopped(question.to_owned()))
+                }
+                KeyCode::Enter => {
+                    let answer = typed.trim();
+                    if !answer.is_empty() {
+                        return Ok(answer.to_owned());
+                    }
+                    if let Some(default) = default {
+                        return Ok(default.to_owned());
+                    }
+                    needed = true;
+                }
+                KeyCode::Backspace => {
+                    typed.pop();
+                }
+                KeyCode::Char(c) if !control => typed.push(c),
+                _ => {}
             }
         }
+    }
+
+    /// Clears the screen and draws the command, the answers so far and the question.
+    fn draw_top(&mut self, question: &str) -> Result<(), PromptError> {
+        crossterm::queue!(self.output, MoveTo(0, 0), Clear(ClearType::All))?;
+        let title = paint(self.colour, &self.title, ContentStyle::new().bold());
+        write!(self.output, "{title}\r\n\r\n")?;
+        for (asked, answer) in &self.answers {
+            let asked = paint(self.colour, asked, ContentStyle::new().dim());
+            let answer = paint(self.colour, answer, ContentStyle::new().cyan());
+            write!(self.output, "  {asked} {answer}\r\n")?;
+        }
+        if !self.answers.is_empty() {
+            write!(self.output, "\r\n")?;
+        }
+        let question = paint(self.colour, question, ContentStyle::new().bold());
+        write!(self.output, "{question}\r\n\r\n")?;
+        Ok(())
+    }
+
+    /// Back on the normal screen: the question and its answer on one line, which the next
+    /// screen also shows. The answers stay together as one block under a blank line.
+    fn fold(&mut self, question: &str, answer: &str) -> Result<(), PromptError> {
+        if self.answers.is_empty() {
+            writeln!(self.output)?;
+        }
+        let shown_question = paint(self.colour, question, ContentStyle::new().bold());
+        let shown_answer = paint(self.colour, answer, ContentStyle::new().cyan());
+        writeln!(self.output, "{shown_question} {shown_answer}")?;
+        self.answers.push((question.to_owned(), answer.to_owned()));
+        Ok(())
     }
 
     pub fn ask_yes_no(
@@ -140,7 +363,8 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         default: bool,
     ) -> Result<bool, PromptError> {
         self.refuse_without_terminal(question, flag)?;
-        let shown = format!("{question} [{}] ", if default { "Y/n" } else { "y/N" });
+        let bold = paint(self.colour, question, ContentStyle::new().bold());
+        let shown = format!("{bold} [{}] ", if default { "Y/n" } else { "y/N" });
         loop {
             match self
                 .read_answer(&shown, question)?
@@ -157,7 +381,12 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
 
     /// Shows `plan` and asks to continue. With `yes` the plan is shown and accepted.
     pub fn confirm(&mut self, plan: &Plan, yes: bool) -> Result<bool, PromptError> {
-        self.say("This will:")?;
+        writeln!(self.output)?;
+        self.say(&paint(
+            self.colour,
+            "This will:",
+            ContentStyle::new().bold(),
+        ))?;
         for step in &plan.steps {
             self.say(&format!("  - {step}"))?;
         }
@@ -188,12 +417,86 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
     }
 }
 
+/// Prints `error: {text}` on stderr, in red on a terminal.
+pub fn print_error(text: &str) {
+    let colour = is_capable_terminal(&std::io::stderr()) && colour_allowed();
+    let label = paint(colour, "error:", ContentStyle::new().red().bold());
+    eprintln!("{label} {}", with_code(colour, text));
+}
+
+/// The nearest available option above or below `from`, or `from` when there is none.
+fn step<T>(options: &[MenuOption<T>], from: usize, down: bool) -> usize {
+    let available = |index: &usize| options[*index].unavailable.is_none();
+    let next = if down {
+        (from + 1..options.len()).find(available)
+    } else {
+        (0..from).rev().find(available)
+    };
+    next.unwrap_or(from)
+}
+
+/// The terminal's second screen in raw mode, so keys arrive one by one, while a question is open.
+/// Dropping it gives back the screen and the terminal as they were, also when the question ends
+/// in an error.
+struct FullScreen;
+
+impl FullScreen {
+    fn enter() -> Result<FullScreen, PromptError> {
+        crossterm::terminal::enable_raw_mode()?;
+        let screen = FullScreen;
+        crossterm::execute!(std::io::stdout(), EnterAlternateScreen, Hide)?;
+        Ok(screen)
+    }
+}
+
+impl Drop for FullScreen {
+    fn drop(&mut self) {
+        let _ = crossterm::execute!(std::io::stdout(), Show, LeaveAlternateScreen);
+        let _ = crossterm::terminal::disable_raw_mode();
+    }
+}
+
+fn is_capable_terminal(stream: &impl IsTerminal) -> bool {
+    stream.is_terminal() && std::env::var_os("TERM").is_none_or(|term| term != "dumb")
+}
+
+fn colour_allowed() -> bool {
+    std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
+}
+
+fn paint(colour: bool, text: &str, style: ContentStyle) -> String {
+    if colour {
+        style.apply(text).to_string()
+    } else {
+        text.to_owned()
+    }
+}
+
+/// Colours the text between backticks, such as a command to run, and drops the backticks.
+/// Without colour, or with an odd number of backticks, the text stays as it is.
+fn with_code(colour: bool, text: &str) -> String {
+    if !colour || !text.matches('`').count().is_multiple_of(2) {
+        return text.to_owned();
+    }
+    text.split('`')
+        .enumerate()
+        .map(|(index, part)| match index % 2 {
+            1 => paint(colour, part, ContentStyle::new().cyan()),
+            _ => part.to_owned(),
+        })
+        .collect()
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum PromptError {
     #[error("no terminal to ask {question:?}: pass {flag}")]
     NoTerminal { question: String, flag: String },
+    #[error("nothing can be chosen for {question:?}: {reasons}")]
+    NothingAvailable { question: String, reasons: String },
     #[error("input ended before {0:?} was answered")]
     Closed(String),
+    #[error("stopped at {0:?}")]
+    Stopped(String),
     #[error("talking to the terminal")]
     Io(#[from] std::io::Error),
 }
@@ -209,6 +512,10 @@ mod tests {
             input: Cursor::new(input.as_bytes().to_vec()),
             output: Vec::new(),
             interactive: true,
+            full_screen: false,
+            title: String::new(),
+            answers: Vec::new(),
+            colour: false,
         }
     }
 
@@ -240,6 +547,42 @@ mod tests {
             "{shown}"
         );
         assert!(shown.contains("\"7\" is not one of the options"), "{shown}");
+    }
+
+    #[test]
+    fn arrows_skip_unavailable_options_and_stop_at_the_ends() {
+        let options = folders();
+        assert_eq!(step(&options, 0, true), 2);
+        assert_eq!(step(&options, 2, false), 0);
+        assert_eq!(step(&options, 2, true), 2);
+        assert_eq!(step(&options, 0, false), 0);
+    }
+
+    #[test]
+    fn backticks_are_coloured_only_when_they_pair_up() {
+        let coloured = with_code(true, "run `ajar start` first");
+        assert!(!coloured.contains('`'), "{coloured:?}");
+        assert!(
+            coloured.contains("ajar start") && coloured.contains('\x1b'),
+            "{coloured:?}"
+        );
+        assert_eq!(with_code(true, "it's `odd"), "it's `odd");
+    }
+
+    #[test]
+    fn menu_with_nothing_available_says_why_instead_of_asking() {
+        let options = [
+            MenuOption::unavailable("Docker", (), "docker is not installed"),
+            MenuOption::unavailable("Podman", (), "podman is not installed"),
+        ];
+        let err = answering("1\n")
+            .choose("What runs Core?", "--runtime", &options)
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "nothing can be chosen for \"What runs Core?\": Docker: docker is not installed; \
+             Podman: podman is not installed"
+        );
     }
 
     #[test]
@@ -276,7 +619,7 @@ mod tests {
         assert!(prompt.confirm(&plan, true).unwrap());
         assert_eq!(
             shown(&prompt),
-            "This will:\n  - create /opt/ajar-connectors\n"
+            "\nThis will:\n  - create /opt/ajar-connectors\n"
         );
 
         let mut prompt = answering("n\n");

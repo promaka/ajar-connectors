@@ -83,7 +83,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("error: {e:#}");
+            ajar_tooling::prompt::print_error(&format!("{e:#}"));
             ExitCode::FAILURE
         }
     }

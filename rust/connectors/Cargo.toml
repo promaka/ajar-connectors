@@ -52,6 +52,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+# Arrow-key menus and colours for the command-line tools.
+crossterm = "0.29"
 thiserror = "2"
 tempfile = "3"
 hex = "0.4"
