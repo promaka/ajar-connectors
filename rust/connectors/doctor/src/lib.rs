@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The preflight `ajar-connectors join` and `check` run. Walks the onboarding
-//! steps in order (config, key, transport, registration, endpoint, TLS, clock,
+//! steps in order (config, key, transport, endpoint, TLS, clock,
 //! and a consumer's target) and says what to do about the first broken one.
 //! Read-only on the wire: it dials, greets and handshakes, but never publishes.
 
@@ -120,7 +120,6 @@ pub async fn run(opts: &Options) -> Vec<Finding> {
                 "signing key",
                 "spool",
                 "marking",
-                "registration",
                 "endpoint",
                 "tls policy",
                 "certificate files",
@@ -138,7 +137,7 @@ pub async fn run(opts: &Options) -> Vec<Finding> {
 
     match &cfg.producer {
         Some(producer) => {
-            let verifying_hex = check_signing_key(&mut out, producer);
+            check_signing_key(&mut out, producer);
             check_spool(&mut out, producer);
             check_marking(&mut out, producer);
             transport::check(
@@ -147,16 +146,9 @@ pub async fn run(opts: &Options) -> Vec<Finding> {
                 opts.timeout,
                 opts.connector_runs,
             );
-            check_registration(&mut out, &cfg, verifying_hex.as_deref());
         }
         None => {
-            for step in [
-                "signing key",
-                "spool",
-                "marking",
-                "transport",
-                "registration",
-            ] {
+            for step in ["signing key", "spool", "marking", "transport"] {
                 out.push(Finding::skip(
                     step,
                     "a consumer publishes nothing, so it has none",
@@ -225,7 +217,7 @@ pub async fn run(opts: &Options) -> Vec<Finding> {
     out
 }
 
-fn check_signing_key(out: &mut Vec<Finding>, cfg: &ProducerInputs) -> Option<String> {
+fn check_signing_key(out: &mut Vec<Finding>, cfg: &ProducerInputs) {
     let key = match common::key::load(&cfg.signing_key_path) {
         Ok(k) => k,
         Err(e) => {
@@ -236,7 +228,7 @@ fn check_signing_key(out: &mut Vec<Finding>, cfg: &ProducerInputs) -> Option<Str
                  an OpenSSL-generated PEM, extract the seed as shown in the onboarding guide \
                  (Keys section), or ask the operator for a new invite.",
             ));
-            return None;
+            return;
         }
     };
     let derived = hex::encode(key.verifying_key().to_bytes());
@@ -258,7 +250,7 @@ fn check_signing_key(out: &mut Vec<Finding>, cfg: &ProducerInputs) -> Option<Str
                         cfg.signing_key_path
                     ),
                 ));
-                return Some(derived);
+                return;
             }
         }
     }
@@ -280,7 +272,7 @@ fn check_signing_key(out: &mut Vec<Finding>, cfg: &ProducerInputs) -> Option<Str
                  re-register; if the operator has the derived value above, delete the stale \
                  .pub file.",
             ));
-            return Some(derived);
+            return;
         }
     }
 
@@ -288,7 +280,6 @@ fn check_signing_key(out: &mut Vec<Finding>, cfg: &ProducerInputs) -> Option<Str
         "signing key",
         format!("loads and derives public key {derived}"),
     ));
-    Some(derived)
 }
 
 fn check_marking(out: &mut Vec<Finding>, cfg: &ProducerInputs) {
@@ -353,24 +344,6 @@ fn check_spool(out: &mut Vec<Finding>, cfg: &ProducerInputs) {
              that it is a mounted volume so spooled events survive a restart.",
         )),
     }
-}
-
-fn check_registration(out: &mut Vec<Finding>, cfg: &Inputs, derived: Option<&str>) {
-    let Some(derived) = derived else {
-        out.push(Finding::skip(
-            "registration",
-            "blocked until the signing key loads",
-        ));
-        return;
-    };
-    out.push(Finding::skip(
-        "registration",
-        format!(
-            "cannot be verified from this box. Ask your operator to confirm that source {:?} is \
-             registered with exactly this public key: {derived}",
-            cfg.source_id
-        ),
-    ));
 }
 
 async fn check_endpoint(

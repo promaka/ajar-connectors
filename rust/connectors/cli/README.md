@@ -30,9 +30,22 @@ sudo ajar-connectors status
 
 Without `sudo` for a setup in your own folder.
 
+`install adsb --file <binary>` installs a binary from this machine, such as one
+you built, as version `local`.
+
 `join` refuses an invite for a connector type that is not installed, and names
-the `install` command. An egress connector also needs a target, asked for or
-given with `--target`.
+the `install` command. When the invite holds no transport, `join` asks how the
+connector gets its feed, or takes it from `--transport`:
+
+```sh
+ajar-connectors join radar-1.invite --transport tcp-client:10.0.0.6:30003
+ajar-connectors join radar-1.invite --transport kind=tcp-server,bind=0.0.0.0:10110,framing=line
+```
+
+The menu offers the common kinds; the others, and settings beyond an address,
+go in `--transport` as `kind=<kind>,<key>=<value>,...`. A transport in the
+invite can't be changed at join. An egress connector also needs a target,
+asked for or given with `--target`.
 
 When the connector's keys must never leave this machine, ask for an invite
 instead:
@@ -47,11 +60,11 @@ ajar-connectors join radar-1.invite   # the invite that answers it
 | Command | Does |
 |---|---|
 | `setup` | creates the root folder and puts the command on the PATH |
-| `install <type>[@version]` | installs from `packages/`, a binary file `./ajar-<type>`, or an online release |
+| `install <type>[@version]` | installs from `packages/`, a binary file `./ajar-<type>` or `--file <binary>`, or an online release |
 | `update [<type>]` | installs newer versions and asks per instance whether to move it |
 | `list [--available]` | what is installed, in `packages/` and in the current folder; online with `--available` |
 | `uninstall <type>@<version>` | removes a version no instance uses |
-| `join <file>.invite` | enrols and starts a connector; `--check` changes nothing |
+| `join <file>.invite` | enrols and starts a connector; `--transport` sets its feed, `--check` changes nothing |
 | `request <type> <id>` | makes the keys here and the request file for the operator |
 | `run <type>[@version] <config>` | runs a connector in the foreground with a config file |
 | `start`, `stop`, `logs`, `remove` `<id>` | one instance |

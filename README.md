@@ -622,7 +622,7 @@ event flows.
 ### 7g. When nothing flows
 
 `ajar-connectors check <connector-id>` checks an instance step by step
-(config, signing key, spool, marking, transport, registration, endpoint, TLS,
+(config, signing key, spool, marking, transport, endpoint, TLS,
 clock) and says which onboarding step is broken and what to do.
 `ajar-connectors check --config connector.toml` does the same for a config
 file, with the `AJAR_TLS_*` environment the connector uses. A connector
