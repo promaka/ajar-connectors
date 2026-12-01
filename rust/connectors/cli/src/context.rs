@@ -88,8 +88,7 @@ impl Root {
             .with_context(|| format!("{} is not valid", config_path.display()))?;
         if config.format != CONFIG_FORMAT {
             anyhow::bail!(
-                "{} is format {} and this tool reads format {CONFIG_FORMAT}: use the \
-                 ajar-connectors that set it up",
+                "{} is format {} and this tool reads format {CONFIG_FORMAT}",
                 config_path.display(),
                 config.format
             );

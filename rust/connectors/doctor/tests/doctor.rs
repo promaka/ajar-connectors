@@ -513,7 +513,10 @@ async fn registered_source_is_healthy() {
     let (text, healthy) = doctor(Some(config), Some(&sources)).await;
     assert!(healthy, "{text}");
     assert!(text.contains("matches the loaded seed"), "{text}");
-    assert!(text.contains("queues events on disk"), "spool hint: {text}");
+    assert!(
+        text.contains("would queue events on disk"),
+        "spool hint: {text}"
+    );
 }
 
 #[tokio::test]

@@ -138,6 +138,12 @@ pub fn stop(ctx: &Context, prompt: &mut Prompt, args: StopArgs) -> anyhow::Resul
     let instance = Instance::load(root, &ConnectorId::try_from(args.connector_id)?)?;
     let connector_id = instance.connector_id();
     let state = instance.state()?;
+    if state == ProcessState::Stopped {
+        prompt.say(&format!(
+            "{connector_id} is not running, so nothing changes."
+        ))?;
+        return Ok(());
+    }
     instance.stop(args.force)?;
     match state {
         ProcessState::Died(pid) => prompt.say(&format!(
@@ -260,6 +266,7 @@ pub fn check(ctx: &Context, prompt: &mut Prompt, args: CheckArgs) -> anyhow::Res
 }
 
 pub fn remove(ctx: &Context, prompt: &mut Prompt, args: RemoveArgs) -> anyhow::Result<()> {
+    prompt.say(&format!("Removing {}...", args.connector_id))?;
     let root = ctx.root()?;
     let connector_id = ConnectorId::try_from(args.connector_id)?;
     let instance = Instance::load(root, &connector_id)?;

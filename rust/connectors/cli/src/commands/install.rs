@@ -60,6 +60,7 @@ pub struct UninstallArgs {
 }
 
 pub fn install(ctx: &Context, prompt: &mut Prompt, args: InstallArgs) -> anyhow::Result<()> {
+    prompt.say(&format!("Installing {}...", args.connector))?;
     let root = ctx.root()?;
     let (connector_type, version) = parse_spec(&args.connector)?;
     if connector_type.is_tool() {
@@ -146,6 +147,11 @@ pub fn install(ctx: &Context, prompt: &mut Prompt, args: InstallArgs) -> anyhow:
 }
 
 pub fn update(ctx: &Context, prompt: &mut Prompt, args: UpdateArgs) -> anyhow::Result<()> {
+    if let Some(connector) = &args.connector {
+        prompt.say(&format!("Updating {connector}..."))?;
+    } else {
+        prompt.say("Updating every connector...")?;
+    }
     let root = ctx.root()?;
     let mut overview = Overview::on_machine(root, Platform::current())?;
     let installed: Vec<AvailableConnector> = overview
@@ -414,6 +420,7 @@ pub fn list(ctx: &Context, prompt: &mut Prompt, args: ListArgs) -> anyhow::Resul
 }
 
 pub fn uninstall(ctx: &Context, prompt: &mut Prompt, args: UninstallArgs) -> anyhow::Result<()> {
+    prompt.say(&format!("Uninstalling {}...", args.connector))?;
     let root = ctx.root()?;
     let (connector_type, version) = parse_spec(&args.connector)?;
     let version = version
@@ -434,12 +441,7 @@ pub fn uninstall(ctx: &Context, prompt: &mut Prompt, args: UninstallArgs) -> any
         .map(|i| i.connector_id().to_string())
         .collect();
     if !users.is_empty() {
-        anyhow::bail!(
-            "{connector_type} {version} is used by {}: move each to another installed version \
-             (`ajar-connectors stop <connector-id>`, then `ajar-connectors start <connector-id> \
-             --version <version>`), or remove it first",
-            users.join(", ")
-        );
+        anyhow::bail!("{connector_type} {version} is used by {}", users.join(", "));
     }
 
     let mut plan = Plan::default();

@@ -390,10 +390,9 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         for step in &plan.steps {
             self.say(&format!("  - {step}"))?;
         }
-        if yes {
-            return Ok(true);
-        }
-        self.ask_yes_no("Continue?", "--yes", true)
+        let go = yes || self.ask_yes_no("Continue?", "--yes", true)?;
+        writeln!(self.output)?;
+        Ok(go)
     }
 
     fn refuse_without_terminal(&self, question: &str, flag: &str) -> Result<(), PromptError> {
@@ -619,7 +618,7 @@ mod tests {
         assert!(prompt.confirm(&plan, true).unwrap());
         assert_eq!(
             shown(&prompt),
-            "\nThis will:\n  - create /opt/ajar-connectors\n"
+            "\nThis will:\n  - create /opt/ajar-connectors\n\n"
         );
 
         let mut prompt = answering("n\n");

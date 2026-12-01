@@ -349,7 +349,7 @@ fn check_marking(out: &mut Vec<Finding>, cfg: &ProducerInputs) {
         )),
         None => out.push(Finding::skip(
             "marking",
-            "not configured (optional): a [marking] block stamps every event before sealing",
+            "not configured (optional): a [marking] block would stamp every event before sealing",
         )),
     }
 }
@@ -358,7 +358,7 @@ fn check_spool(out: &mut Vec<Finding>, cfg: &ProducerInputs) {
     let Some(spool_cfg) = &cfg.spool else {
         out.push(Finding::skip(
             "spool",
-            "not configured (optional): spool = \"/var/lib/ajar/spool\" queues events on disk \
+            "not configured (optional): spool = \"/var/lib/ajar/spool\" would queue events on disk \
              during a link outage",
         ));
         return;

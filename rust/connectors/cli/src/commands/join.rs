@@ -72,6 +72,7 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
     // Doctor steps that need the network. `--no-start` lets the join go ahead when only these
     // fail.
     const NETWORK_STEPS: [&str; 4] = ["endpoint", "tls handshake", "clock", "target"];
+    prompt.say(&format!("Joining with {}...", args.invite.display()))?;
     let root = ctx.root()?;
     let mut staged = StagedInstance::stage(root, &args.invite)?;
     let invite = staged.invite().clone();
@@ -324,6 +325,7 @@ fn describe(transport: &Map<String, Value>) -> String {
 }
 
 pub fn request(ctx: &Context, prompt: &mut Prompt, args: RequestArgs) -> anyhow::Result<()> {
+    prompt.say(&format!("Making a request for {}...", args.connector_id))?;
     let root = ctx.root()?;
     let connector_type = ConnectorType::try_from(args.connector)?;
     let connector_id = ConnectorId::try_from(args.connector_id)?;
@@ -348,8 +350,7 @@ pub fn request(ctx: &Context, prompt: &mut Prompt, args: RequestArgs) -> anyhow:
     let keys_dir = root.requests_dir().join(connector_id.as_str());
     if keys_dir.exists() {
         anyhow::bail!(
-            "a request for {connector_id} was already made here, and its keys wait in {}: join \
-             the invite that answers it, or delete that folder to make a new request",
+            "a request for {connector_id} was already made here, and its keys wait in {}",
             keys_dir.display()
         );
     }

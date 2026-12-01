@@ -10,7 +10,7 @@ mod testutil;
 
 use std::process::ExitCode;
 
-use ajar_tooling::prompt::Prompt;
+use ajar_tooling::prompt::{Prompt, PromptError};
 use clap::{Parser, Subcommand};
 
 use crate::commands::{install, instance, join, setup};
@@ -82,6 +82,10 @@ fn main() -> ExitCode {
     });
     match result {
         Ok(()) => ExitCode::SUCCESS,
+        Err(e) if matches!(e.downcast_ref(), Some(PromptError::Stopped(_))) => {
+            eprintln!("Stopped: nothing was changed.");
+            ExitCode::FAILURE
+        }
         Err(e) => {
             ajar_tooling::prompt::print_error(&format!("{e:#}"));
             ExitCode::FAILURE

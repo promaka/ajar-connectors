@@ -26,10 +26,10 @@ pub struct SetupArgs {
 pub fn run(ctx: &Context, prompt: &mut Prompt, args: SetupArgs) -> anyhow::Result<()> {
     const ALL_USERS_DIR: &str = "/opt/ajar-connectors";
     const ALL_USERS_LINK: &str = "/usr/local/bin/ajar-connectors";
+    prompt.say("Setting up Ajar Connectors on this machine...")?;
     if let Ok(root) = ctx.root() {
         anyhow::bail!(
-            "this ajar-connectors is already set up in {}; to set up another folder, run setup \
-             from a downloaded binary or package",
+            "this ajar-connectors is already set up in {}",
             root.path().display()
         );
     }
@@ -93,17 +93,11 @@ pub fn run(ctx: &Context, prompt: &mut Prompt, args: SetupArgs) -> anyhow::Resul
     let dir = std::path::absolute(&dir).with_context(|| format!("resolving {}", dir.display()))?;
 
     if dir.exists() {
-        anyhow::bail!(
-            "{} already exists: choose a folder that doesn't",
-            dir.display()
-        );
+        anyhow::bail!("{} already exists", dir.display());
     }
     let link = Path::new(ALL_USERS_LINK);
     if scope == Scope::AllUsers && link.symlink_metadata().is_ok() {
-        anyhow::bail!(
-            "{ALL_USERS_LINK} already exists: remove it if it is an old ajar-connectors, then \
-             run setup again"
-        );
+        anyhow::bail!("{ALL_USERS_LINK} already exists");
     }
     let packages = package_tarballs(&ctx.binary)?;
 
@@ -215,10 +209,7 @@ fn package_tarballs(binary: &Path) -> anyhow::Result<Vec<PathBuf>> {
             continue;
         }
         if TarballName::parse(name).is_none() {
-            anyhow::bail!(
-                "{} is not a connector release tarball: remove it from the package",
-                path.display()
-            );
+            anyhow::bail!("{} is not a connector release tarball", path.display());
         }
         ajar_tooling::releases::check_sha256(&path)?;
         tarballs.push(path);
