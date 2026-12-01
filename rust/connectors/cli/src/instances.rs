@@ -56,6 +56,8 @@ pub struct InstanceRecord {
     pub version: ConnectorVersion,
     /// The consumer's delivery target. Producers have none.
     pub target: Option<String>,
+    /// The producer's `[transport]`, from the invite or from `join`. Consumers have none.
+    pub transport: Option<serde_json::Map<String, serde_json::Value>>,
     pub invite: Invite,
 }
 
@@ -234,7 +236,12 @@ impl Instance {
                             p.subject
                         )
                     })?;
-                let mut transport = Table::try_from(&p.transport)?;
+                let transport = self
+                    .record
+                    .transport
+                    .as_ref()
+                    .context("the producer has no transport")?;
+                let mut transport = Table::try_from(transport)?;
                 if let Some(local) = settings.remove("transport") {
                     let Value::Table(local) = local else {
                         anyhow::bail!("{SETTINGS_FILE} sets transport, which must be a table");
@@ -243,7 +250,7 @@ impl Instance {
                         if !LOCAL_TRANSPORT_KEYS.contains(&key.as_str()) {
                             anyhow::bail!(
                                 "{SETTINGS_FILE} sets transport.{key}, which comes from the \
-                                 invite; locally only {} can be set",
+                                 invite or from join; locally only {} can be set",
                                 LOCAL_TRANSPORT_KEYS.join(", ")
                             );
                         }
@@ -544,17 +551,32 @@ impl StagedInstance {
         root: &Root,
         version: ConnectorVersion,
         target: Option<String>,
+        transport: Option<serde_json::Map<String, serde_json::Value>>,
         settings: Option<&Path>,
     ) -> anyhow::Result<&Instance> {
-        match (&self.invite, &target) {
-            (Invite::Producer(_), Some(_)) => anyhow::bail!("a producer has no target"),
-            (Invite::Consumer(c), None) => {
-                anyhow::bail!(
-                    "{} delivers to a target, and none was given",
-                    c.connector_type
-                )
+        match &self.invite {
+            Invite::Producer(p) => {
+                if target.is_some() {
+                    anyhow::bail!("a producer has no target");
+                }
+                if transport.is_none() {
+                    anyhow::bail!(
+                        "{} reads a feed, and no transport was given",
+                        p.connector_type
+                    );
+                }
             }
-            _ => {}
+            Invite::Consumer(c) => {
+                if target.is_none() {
+                    anyhow::bail!(
+                        "{} delivers to a target, and none was given",
+                        c.connector_type
+                    );
+                }
+                if transport.is_some() {
+                    anyhow::bail!("a consumer has no transport");
+                }
+            }
         }
         let instance = Instance {
             dir: self.staging.path().join("instance"),
@@ -562,6 +584,7 @@ impl StagedInstance {
                 format: RECORD_FORMAT,
                 version,
                 target,
+                transport,
                 invite: self.invite.clone(),
             },
         };

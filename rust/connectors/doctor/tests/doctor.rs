@@ -829,3 +829,55 @@ async fn consumer_datagram_target_is_skipped() {
     let findings = consumer_findings("udp://239.2.3.1:6969").await;
     assert_eq!(finding(&findings, "target").status, report::Status::Skip);
 }
+
+#[tokio::test]
+async fn a_feed_that_does_not_answer_yet_is_a_warning() {
+    let _env = clean_env().await;
+    let dir = tempfile::tempdir().unwrap();
+    let port = spawn_cleartext_nats().await;
+    let seed = seed_file(&dir);
+    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let feed = closed.local_addr().unwrap();
+    drop(closed);
+    let transport = format!("[transport]\nkind = \"tcp-client\"\nconnect = \"{feed}\"\n");
+    let config = write(
+        &dir,
+        "connector.toml",
+        &connector_toml(
+            &format!("nats://127.0.0.1:{port}"),
+            seed.display(),
+            &transport,
+        ),
+    );
+
+    let (text, healthy) = doctor(Some(config), None).await;
+    assert!(healthy, "{text}");
+    assert!(
+        text.contains(&format!("nothing answers at {feed}")),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn a_port_another_program_listens_on_fails() {
+    let _env = clean_env().await;
+    let dir = tempfile::tempdir().unwrap();
+    let port = spawn_cleartext_nats().await;
+    let seed = seed_file(&dir);
+    let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let bind = taken.local_addr().unwrap();
+    let transport = format!("[transport]\nkind = \"tcp-server\"\nbind = \"{bind}\"\n");
+    let config = write(
+        &dir,
+        "connector.toml",
+        &connector_toml(
+            &format!("nats://127.0.0.1:{port}"),
+            seed.display(),
+            &transport,
+        ),
+    );
+
+    let (text, healthy) = doctor(Some(config), None).await;
+    assert!(!healthy, "{text}");
+    assert!(text.contains(&format!("{bind} is in use")), "{text}");
+}

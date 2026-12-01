@@ -71,7 +71,70 @@ pub(crate) fn check(
                 )),
             }
         }
+        Some(common::Transport::TcpClient { connect, .. }) => {
+            let answers = std::net::ToSocketAddrs::to_socket_addrs(connect.as_str())
+                .ok()
+                .and_then(|mut addrs| addrs.next())
+                .is_some_and(|addr| std::net::TcpStream::connect_timeout(&addr, timeout).is_ok());
+            if answers {
+                out.push(Finding::ok("transport", format!("{connect} answers")));
+            } else {
+                out.push(Finding::warn(
+                    "transport",
+                    format!("nothing answers at {connect}"),
+                    "The connector keeps trying until the feed is there.",
+                ));
+            }
+        }
+        Some(
+            common::Transport::TcpServer { bind, .. } | common::Transport::HttpServer { bind, .. },
+        ) => listen_check(out, bind, std::net::TcpListener::bind(bind).map(drop)),
+        Some(common::Transport::Udp { bind }) => {
+            listen_check(out, bind, std::net::UdpSocket::bind(bind).map(drop))
+        }
+        Some(common::Transport::File { path, .. }) => {
+            if std::path::Path::new(path).is_file() {
+                out.push(Finding::ok("transport", format!("{path} is there")));
+            } else {
+                out.push(Finding::fail(
+                    "transport",
+                    format!("{path} is not a file"),
+                    "The connector opens it at start and stops without it.",
+                ));
+            }
+        }
+        Some(common::Transport::Dir { path, .. }) => {
+            if std::path::Path::new(path).is_dir() {
+                out.push(Finding::ok("transport", format!("{path} is there")));
+            } else {
+                out.push(Finding::fail(
+                    "transport",
+                    format!("{path} is not a folder"),
+                    "The connector reads it at start and stops without it.",
+                ));
+            }
+        }
         _ => {}
+    }
+}
+
+/// Whether the connector can listen on `bind`, from a bind tried and dropped here.
+fn listen_check(out: &mut Vec<Finding>, bind: &str, bound: std::io::Result<()>) {
+    match bound {
+        Ok(()) => out.push(Finding::ok(
+            "transport",
+            format!("{bind} is free to listen on"),
+        )),
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => out.push(Finding::fail(
+            "transport",
+            format!("{bind} is in use"),
+            "Another program listens there: stop it, or listen on another port.",
+        )),
+        Err(e) => out.push(Finding::fail(
+            "transport",
+            format!("{bind}: {e}"),
+            "The connector will fail the same way.",
+        )),
     }
 }
 

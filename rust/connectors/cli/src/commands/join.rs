@@ -11,6 +11,7 @@ use ajar_tooling::prompt::{MenuOption, Plan, Prompt};
 use ajar_tooling::releases::Platform;
 use ajar_tooling::request::Role;
 use anyhow::Context as _;
+use serde_json::{Map, Value};
 
 use crate::connectors::{ConnectorVersion, Location, Overview};
 use crate::context::Context;
@@ -32,6 +33,10 @@ pub struct JoinArgs {
     /// The egress connector's delivery target, such as tls://takserver:8089.
     #[arg(long)]
     pub target: Option<String>,
+    /// How a producer gets its feed, when the invite leaves it to the join: such as
+    /// tcp-client:10.0.0.6:30003, or kind=udp,bind=0.0.0.0:6969.
+    #[arg(long)]
+    pub transport: Option<String>,
     /// A settings.toml to copy into the instance.
     #[arg(long)]
     pub settings: Option<PathBuf>,
@@ -93,15 +98,51 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
                 )
             })?,
     };
-    let target = match (&invite, args.target) {
-        (Invite::Consumer(_), None) => Some(prompt.ask(
-            &format!("Where does {connector_id} deliver to (a URL or host:port)"),
-            "--target",
-            None,
-        )?),
-        (_, target) => target,
+    let target = match &invite {
+        Invite::Producer(_) => args.target,
+        Invite::Consumer(_) => match args.target {
+            Some(target) => Some(target),
+            None => Some(prompt.ask(
+                &format!("Where does {connector_id} deliver to (a URL or host:port)"),
+                "--target",
+                None,
+            )?),
+        },
     };
-    let instance = staged.prepare(root, version.clone(), target, args.settings.as_deref())?;
+    let transport = match &invite {
+        Invite::Producer(producer) => {
+            let transport = if let Some(transport) = &producer.transport {
+                if args.transport.is_some() {
+                    anyhow::bail!(
+                        "the invite sets {connector_id}'s transport, so --transport can't"
+                    );
+                }
+                transport.clone()
+            } else if let Some(spec) = &args.transport {
+                ajar_tooling::transport::parse(spec)?
+            } else {
+                ask_transport(prompt, connector_id)?
+            };
+            Some(transport)
+        }
+        Invite::Consumer(_) => {
+            if args.transport.is_some() {
+                anyhow::bail!("--transport is for a producer, and {connector_id} is a consumer");
+            }
+            None
+        }
+    };
+    let reading = transport
+        .as_ref()
+        .map(|transport| format!(", reading {}", describe(transport)))
+        .unwrap_or_default();
+    let instance = staged.prepare(
+        root,
+        version.clone(),
+        target,
+        transport,
+        args.settings.as_deref(),
+    )?;
 
     let findings = instance.preflight()?;
     let (report, _) = ajar_doctor::report::render(&findings);
@@ -138,7 +179,7 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
 
     let mut plan = Plan::default();
     plan.add_step(format!(
-        "create instance {connector_id} for {connector_type} {version} in {}",
+        "create instance {connector_id} for {connector_type} {version} in {}{reading}",
         staged.dir().display()
     ));
     if !staged.invite_held_keys() {
@@ -200,6 +241,86 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
         anyhow::bail!("{connector_id} was created but is not running");
     }
     Ok(())
+}
+
+/// Asks how a producer gets its feed, for an invite that leaves it to the join. The kinds
+/// with more settings than a question or two are set with `--transport`.
+fn ask_transport(
+    prompt: &mut Prompt,
+    connector_id: &ConnectorId,
+) -> anyhow::Result<Map<String, Value>> {
+    let options = [
+        MenuOption::available("connect to a feed (tcp-client)", "tcp-client"),
+        MenuOption::available("accept feeds that connect here (tcp-server)", "tcp-server"),
+        MenuOption::available("receive datagrams (udp)", "udp"),
+        MenuOption::available("join a multicast group (udp-multicast)", "udp-multicast"),
+        MenuOption::available("read a serial port (serial)", "serial"),
+        MenuOption::available("follow a file (file)", "file"),
+        MenuOption::available("read the files dropped in a folder (dir)", "dir"),
+        MenuOption::unavailable(
+            "exec, stdin, http-server, pcap-replay, dds, mqtt, ws-client or rest-poll",
+            "other",
+            "set it with --transport",
+        ),
+    ];
+    let question = format!("How does {connector_id} get its feed?");
+    let kind = *prompt.choose(&question, "--transport", &options)?;
+    let mut ask =
+        |question: &str, default: Option<&str>| prompt.ask(question, "--transport", default);
+    let mut transport = Map::new();
+    transport.insert("kind".to_owned(), kind.into());
+    let settings: Vec<(&str, Value)> = match kind {
+        "tcp-client" => vec![(
+            "connect",
+            ask("Address of the feed (host:port)", None)?.into(),
+        )],
+        "tcp-server" | "udp" => vec![(
+            "bind",
+            ask("Address to listen on (host:port)", None)?.into(),
+        )],
+        "udp-multicast" => vec![
+            (
+                "bind",
+                ask("Address to listen on (host:port)", None)?.into(),
+            ),
+            ("group", ask("Multicast group", None)?.into()),
+        ],
+        "serial" => {
+            let device = ask("Serial device", Some("/dev/ttyUSB0"))?;
+            let baud = ask("Baud rate", Some("38400"))?;
+            let baud: u32 = baud
+                .parse()
+                .with_context(|| format!("{baud} is not a baud rate"))?;
+            vec![("device", device.into()), ("baud", baud.into())]
+        }
+        "file" => vec![("path", ask("File to follow", None)?.into())],
+        "dir" => vec![("path", ask("Folder", None)?.into())],
+        other => anyhow::bail!("{other} transports are set with --transport"),
+    };
+    for (key, value) in settings {
+        transport.insert(key.to_owned(), value);
+    }
+    Ok(transport)
+}
+
+/// The transport as `--transport` writes it: its kind, then its settings.
+fn describe(transport: &Map<String, Value>) -> String {
+    let settings =
+        transport
+            .iter()
+            .filter(|(key, _)| *key != "kind")
+            .map(|(key, value)| match value {
+                Value::String(text) => format!("{key}={text}"),
+                other => format!("{key}={other}"),
+            });
+    let kind = transport
+        .get("kind")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    std::iter::once(kind.to_owned())
+        .chain(settings)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 pub fn request(ctx: &Context, prompt: &mut Prompt, args: RequestArgs) -> anyhow::Result<()> {
@@ -264,6 +385,7 @@ pub fn request(ctx: &Context, prompt: &mut Prompt, args: RequestArgs) -> anyhow:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::instances::Instance;
     use crate::testutil::{machine, producer, request_keys, write_answer, Machine};
 
     /// A producer whose bus nothing listens on, so the preflight's network steps fail.
@@ -271,10 +393,7 @@ mod tests {
         let mut invite = producer();
         if let Invite::Producer(p) = &mut invite {
             p.nats_url = "tls://127.0.0.1:1".into();
-            p.transport = serde_json::json!({"kind": "udp", "bind": "127.0.0.1:0"})
-                .as_object()
-                .unwrap()
-                .clone();
+            p.transport = Some(ajar_tooling::transport::parse("udp:127.0.0.1:0").unwrap());
         }
         invite
     }
@@ -286,10 +405,47 @@ mod tests {
             no_start,
             version: None,
             target: None,
+            transport: None,
             settings: None,
             delete_invite: true,
             yes: true,
         }
+    }
+
+    #[test]
+    fn the_transport_from_the_flag_goes_into_the_instance() {
+        let machine = machine();
+        let keys = request_keys(&machine);
+        let mut left_to_the_join = on_a_closed_bus();
+        if let Invite::Producer(p) = &mut left_to_the_join {
+            p.transport = None;
+        }
+        let invite = write_answer(&machine, &left_to_the_join, &keys.mtls_key_pem);
+        let Machine { tmp, root } = machine;
+        let ctx = Context::in_root(root, tmp.path().to_path_buf());
+
+        let mut args = join_args(invite, true);
+        args.transport = Some("udp:127.0.0.1:0".into());
+        join(&ctx, &mut Prompt::terminal(), args).unwrap();
+        let instance = Instance::load(ctx.root().unwrap(), producer().connector_id()).unwrap();
+        assert_eq!(
+            instance.record.transport,
+            Some(ajar_tooling::transport::parse("udp:127.0.0.1:0").unwrap())
+        );
+    }
+
+    #[test]
+    fn the_flag_cannot_change_a_transport_the_invite_sets() {
+        let machine = machine();
+        let keys = request_keys(&machine);
+        let invite = write_answer(&machine, &on_a_closed_bus(), &keys.mtls_key_pem);
+        let Machine { tmp, root } = machine;
+        let ctx = Context::in_root(root, tmp.path().to_path_buf());
+
+        let mut args = join_args(invite, true);
+        args.transport = Some("udp:127.0.0.1:0".into());
+        let err = join(&ctx, &mut Prompt::terminal(), args).unwrap_err();
+        assert!(err.to_string().contains("the invite sets"), "{err}");
     }
 
     #[test]

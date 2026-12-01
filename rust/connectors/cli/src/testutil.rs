@@ -39,7 +39,11 @@ pub fn create(
     settings: Option<&Path>,
 ) -> anyhow::Result<Instance> {
     let mut staged = StagedInstance::stage(root, invite)?;
-    staged.prepare(root, version, target, settings)?;
+    let transport = match staged.invite() {
+        Invite::Producer(p) => p.transport.clone(),
+        Invite::Consumer(_) => None,
+    };
+    staged.prepare(root, version, target, transport, settings)?;
     staged.commit()
 }
 
@@ -51,10 +55,7 @@ pub fn producer() -> Invite {
         subject: "ajar.ingest.radar-1".into(),
         entity_types: vec!["mim:".into()],
         ontology_version: None,
-        transport: serde_json::json!({"kind": "tcp-client", "connect": "10.0.0.6:30003"})
-            .as_object()
-            .unwrap()
-            .clone(),
+        transport: Some(ajar_tooling::transport::parse("tcp-client:10.0.0.6:30003").unwrap()),
     })
 }
 
