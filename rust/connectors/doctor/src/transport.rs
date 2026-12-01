@@ -202,33 +202,43 @@ fn dds_verdict(opts: &common::dds::Options, probe: &common::dds::Probe, wait: Du
         .iter()
         .find(|(_, ty)| ty != &opts.type_name)
         .map(|(_, ty)| ty.clone());
-    match (probe.matched, probe.first_sample_len) {
-        (true, Some(n)) => Finding::ok(
-            "transport",
-            format!("dds publisher matched on {opts}; first sample {n} bytes"),
-        ),
+    if probe.matched {
+        if let Some(n) = probe.first_sample_len {
+            return Finding::ok(
+                "transport",
+                format!("dds publisher matched on {opts}; first sample {n} bytes"),
+            );
+        }
         // This stack matches on topic name alone, so a publisher of the same
         // topic under another type name looks matched and silent; its own
         // announcement says why.
-        (true, None) if !exact && other_type.is_some() => type_mismatch(opts, other_type),
-        (true, None) => Finding::warn(
+        if !exact && other_type.is_some() {
+            return type_mismatch(opts, other_type);
+        }
+        return Finding::warn(
             "transport",
             format!("dds publisher matched on {opts} but sent nothing in {secs} s"),
             "A matched publisher that stays silent is usually idle (a radar between \
              detections, a status topic that reports on change), or it keeps history \
              only for readers that joined earlier. Wait for the source to emit, or \
              ask its owner how often it publishes.",
-        ),
-        (false, _) if exact => Finding::fail(
+        );
+    }
+    if exact {
+        return Finding::fail(
             "transport",
             format!("a publisher of {opts} exists but did not pair with this reader"),
             "Same topic, same type, no match: the QoS disagrees or the publisher is in a \
              named partition. If reliability = \"reliable\" is set, the publisher is \
              best-effort: use \"best-effort\", which pairs with either. This transport \
              joins the default partition only.",
-        ),
-        (false, _) if other_type.is_some() => type_mismatch(opts, other_type),
-        (false, _) if probe.publishers.is_empty() => Finding::fail(
+        );
+    }
+    if other_type.is_some() {
+        return type_mismatch(opts, other_type);
+    }
+    if probe.publishers.is_empty() {
+        return Finding::fail(
             "transport",
             format!("no dds publisher matched on {opts}"),
             format!(
@@ -238,22 +248,20 @@ fn dds_verdict(opts: &common::dds::Options, probe: &common::dds::Probe, wait: Du
                  that multicast is not filtered.",
                 opts.domain
             ),
-        ),
-        (false, _) => {
-            let mut names: Vec<&str> = probe.publishers.iter().map(|(n, _)| n.as_str()).collect();
-            names.dedup();
-            Finding::fail(
-                "transport",
-                format!("no dds publisher matched on {opts}"),
-                format!(
-                    "The domain is reachable (publishing: {}) but nothing publishes {:?}. \
-                     Check the topic name; the doctor lists what it can hear.",
-                    names.join(", "),
-                    opts.topic
-                ),
-            )
-        }
+        );
     }
+    let mut names: Vec<&str> = probe.publishers.iter().map(|(n, _)| n.as_str()).collect();
+    names.dedup();
+    Finding::fail(
+        "transport",
+        format!("no dds publisher matched on {opts}"),
+        format!(
+            "The domain is reachable (publishing: {}) but nothing publishes {:?}. \
+             Check the topic name; the doctor lists what it can hear.",
+            names.join(", "),
+            opts.topic
+        ),
+    )
 }
 
 #[cfg(feature = "dds")]

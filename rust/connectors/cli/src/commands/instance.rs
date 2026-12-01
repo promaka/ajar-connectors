@@ -223,29 +223,28 @@ pub fn logs(ctx: &Context, prompt: &mut Prompt, args: LogsArgs) -> anyhow::Resul
 }
 
 pub fn check(ctx: &Context, prompt: &mut Prompt, args: CheckArgs) -> anyhow::Result<()> {
-    let findings = match (args.connector_id, args.config) {
-        (Some(connector_id), _) => {
-            let root = ctx.root()?;
-            Instance::load(root, &ConnectorId::try_from(connector_id)?)?.preflight()?
-        }
-        (None, Some(config)) => {
-            let options = ajar_doctor::Options {
-                role: match args.consumer {
-                    Some(connector_id) => ajar_doctor::Role::Consumer { connector_id },
-                    None => ajar_doctor::Role::Producer,
-                },
-                config_path: Some(config.to_string_lossy().into_owned()),
-                sources_dir: None,
-                tls_files: None,
-                timeout: Duration::from_secs(5),
-            };
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .context("starting the check")?;
-            runtime.block_on(ajar_doctor::run(&options))
-        }
-        (None, None) => anyhow::bail!("name an instance, or a config with --config"),
+    let findings = if let Some(connector_id) = args.connector_id {
+        let root = ctx.root()?;
+        Instance::load(root, &ConnectorId::try_from(connector_id)?)?.preflight()?
+    } else if let Some(config) = args.config {
+        let role = match args.consumer {
+            Some(connector_id) => ajar_doctor::Role::Consumer { connector_id },
+            None => ajar_doctor::Role::Producer,
+        };
+        let options = ajar_doctor::Options {
+            role,
+            config_path: Some(config.to_string_lossy().into_owned()),
+            sources_dir: None,
+            tls_files: None,
+            timeout: Duration::from_secs(5),
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .context("starting the check")?;
+        runtime.block_on(ajar_doctor::run(&options))
+    } else {
+        anyhow::bail!("name an instance, or a config with --config");
     };
     let (report, _) = ajar_doctor::report::render(&findings);
     prompt.say(report.trim_end())?;

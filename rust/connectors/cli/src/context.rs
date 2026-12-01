@@ -197,9 +197,12 @@ fn root_of(binary: &Path) -> anyhow::Result<Option<Root>> {
     let Some(bin_dir) = binary.parent() else {
         return Ok(None);
     };
-    match (bin_dir.file_name(), bin_dir.parent()) {
-        (Some(name), Some(root)) if name == "bin" => Root::open(root),
-        _ => Ok(None),
+    if bin_dir.file_name() != Some("bin".as_ref()) {
+        return Ok(None);
+    }
+    match bin_dir.parent() {
+        Some(root) => Root::open(root),
+        None => Ok(None),
     }
 }
 

@@ -82,9 +82,9 @@ pub fn run(ctx: &Context, prompt: &mut Prompt, args: SetupArgs) -> anyhow::Resul
                 Some(dir) => dir.clone(),
                 None => {
                     let answer = prompt.ask("Folder", "--dir", None)?;
-                    match (answer.strip_prefix("~/"), std::env::var_os("HOME")) {
-                        (Some(rest), Some(home)) => Path::new(&home).join(rest),
-                        _ => PathBuf::from(answer),
+                    match answer.strip_prefix("~/").zip(std::env::var_os("HOME")) {
+                        Some((rest, home)) => Path::new(&home).join(rest),
+                        None => PathBuf::from(answer),
                     }
                 }
             }
