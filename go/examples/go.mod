@@ -5,7 +5,7 @@ go 1.26.4
 replace github.com/promaka/ajar-connectors/go => ../
 
 require (
-	github.com/nats-io/nats.go v1.55.0
+	github.com/nats-io/nats.go v1.56.0
 	github.com/promaka/ajar-connectors/go v0.0.0
 )
 
