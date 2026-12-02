@@ -31,6 +31,8 @@ pub struct Options {
     pub tls_files: Option<TlsFiles>,
     /// Deadline per network operation.
     pub timeout: Duration,
+    /// The connector already runs with this config, so the port it listens on is its own.
+    pub connector_runs: bool,
 }
 
 pub struct TlsFiles {
@@ -153,7 +155,12 @@ pub async fn run(opts: &Options) -> Vec<Finding> {
             let verifying_hex = check_signing_key(&mut out, producer);
             check_spool(&mut out, producer);
             check_marking(&mut out, producer);
-            transport::check(&mut out, producer.transport.as_ref(), opts.timeout);
+            transport::check(
+                &mut out,
+                producer.transport.as_ref(),
+                opts.timeout,
+                opts.connector_runs,
+            );
             check_registration(
                 &mut out,
                 &cfg,
@@ -349,10 +356,7 @@ fn check_marking(out: &mut Vec<Finding>, cfg: &ProducerInputs) {
         )),
         None => out.push(Finding::skip(
             "marking",
-            "not configured (optional). Events carry only the marking their wire \
-             format states, which for most feeds is none, so Core's clearance rules \
-             see them as unclassified. A [marking] block with classification, \
-             releasable_to, policy or caveats stamps every event before sealing.",
+            "not configured (optional): a [marking] block would stamp every event before sealing",
         )),
     }
 }
@@ -361,9 +365,8 @@ fn check_spool(out: &mut Vec<Finding>, cfg: &ProducerInputs) {
     let Some(spool_cfg) = &cfg.spool else {
         out.push(Finding::skip(
             "spool",
-            "not configured (optional). One line enables store-and-forward for link \
-             outages: spool = \"/var/lib/ajar/spool\" - sealed events then queue on \
-             disk during an outage and replay when the link returns.",
+            "not configured (optional): spool = \"/var/lib/ajar/spool\" would queue events on disk \
+             during a link outage",
         ));
         return;
     };

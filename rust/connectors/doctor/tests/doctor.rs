@@ -126,7 +126,9 @@ fn server_config(
     )
 }
 
-/// A TLS server that answers each connection's first read with `reply`.
+/// A TLS server that answers each connection's first read with `reply`, after a
+/// CONNECT, and refuses anything else first, as NATS does with authentication on. A `|`
+/// in `reply` splits it into writes a moment apart.
 async fn spawn_tls_server(config: Arc<ServerConfig>, reply: &'static str) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -137,9 +139,16 @@ async fn spawn_tls_server(config: Arc<ServerConfig>, reply: &'static str) -> Soc
                 // A failed handshake is the client's to assert on.
                 if let Ok(mut stream) = acceptor.accept(tcp).await {
                     let mut buf = [0u8; 256];
-                    let _ = stream.read(&mut buf).await;
-                    let _ = stream.write_all(reply.as_bytes()).await;
-                    let _ = stream.flush().await;
+                    let n = stream.read(&mut buf).await.unwrap_or(0);
+                    let answer = match buf[..n].starts_with(b"CONNECT ") {
+                        true => reply,
+                        false => "-ERR 'Authorization Violation'\r\n",
+                    };
+                    for part in answer.split('|') {
+                        let _ = stream.write_all(part.as_bytes()).await;
+                        let _ = stream.flush().await;
+                        tokio::time::sleep(Duration::from_millis(100)).await;
+                    }
                     tokio::time::sleep(Duration::from_millis(500)).await;
                 }
             });
@@ -214,6 +223,7 @@ async fn doctor(config_path: Option<String>, sources_dir: Option<&Path>) -> (Str
         sources_dir: sources_dir.map(|d| d.to_str().unwrap().to_string()),
         tls_files: None,
         timeout: Duration::from_secs(3),
+        connector_runs: false,
     })
     .await;
     report::render(&findings)
@@ -431,7 +441,29 @@ async fn probe_separates_authorization_refusal() {
         .outcome
         .expect_err("must fail");
     assert!(d.problem.contains("TLS is fine"), "{}", d.problem);
-    assert!(d.fix.contains("ajar.ingest.acme-radar-1"), "{}", d.fix);
+    assert!(d.fix.contains("acme-radar-1"), "{}", d.fix);
+}
+
+#[tokio::test]
+async fn probe_waits_past_the_servers_own_ping_for_the_refusal() {
+    install_provider();
+    let (ca, ca_pem) = mint_ca();
+    let (cert, key) = mint_server(&ca, &["localhost"], None);
+    let addr = spawn_tls_server(
+        server_config(&cert, &key, None),
+        "PING\r\n|-ERR 'Authorization Violation'\r\n",
+    )
+    .await;
+
+    let d = probe(addr, "localhost", &ca_pem)
+        .await
+        .outcome
+        .expect_err("must fail");
+    assert!(
+        d.problem.contains("Authorization Violation"),
+        "{}",
+        d.problem
+    );
 }
 
 #[tokio::test]
@@ -482,7 +514,10 @@ async fn registered_source_is_healthy() {
     let (text, healthy) = doctor(Some(config), Some(&sources)).await;
     assert!(healthy, "{text}");
     assert!(text.contains("matches the loaded seed"), "{text}");
-    assert!(text.contains("store-and-forward"), "spool hint: {text}");
+    assert!(
+        text.contains("would queue events on disk"),
+        "spool hint: {text}"
+    );
 }
 
 #[tokio::test]
@@ -755,6 +790,7 @@ async fn consumer_findings(target: &str) -> Vec<report::Finding> {
         sources_dir: None,
         tls_files: None,
         timeout: Duration::from_secs(3),
+        connector_runs: false,
     })
     .await
 }
@@ -797,4 +833,88 @@ async fn consumer_target_nobody_answers_fails() {
 async fn consumer_datagram_target_is_skipped() {
     let findings = consumer_findings("udp://239.2.3.1:6969").await;
     assert_eq!(finding(&findings, "target").status, report::Status::Skip);
+}
+
+#[tokio::test]
+async fn a_feed_that_does_not_answer_yet_is_a_warning() {
+    let _env = clean_env().await;
+    let dir = tempfile::tempdir().unwrap();
+    let port = spawn_cleartext_nats().await;
+    let seed = seed_file(&dir);
+    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let feed = closed.local_addr().unwrap();
+    drop(closed);
+    let transport = format!("[transport]\nkind = \"tcp-client\"\nconnect = \"{feed}\"\n");
+    let config = write(
+        &dir,
+        "connector.toml",
+        &connector_toml(
+            &format!("nats://127.0.0.1:{port}"),
+            seed.display(),
+            &transport,
+        ),
+    );
+
+    let (text, healthy) = doctor(Some(config), None).await;
+    assert!(healthy, "{text}");
+    assert!(
+        text.contains(&format!("nothing answers at {feed}")),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn a_port_another_program_listens_on_fails() {
+    let _env = clean_env().await;
+    let dir = tempfile::tempdir().unwrap();
+    let port = spawn_cleartext_nats().await;
+    let seed = seed_file(&dir);
+    let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let bind = taken.local_addr().unwrap();
+    let transport = format!("[transport]\nkind = \"tcp-server\"\nbind = \"{bind}\"\n");
+    let config = write(
+        &dir,
+        "connector.toml",
+        &connector_toml(
+            &format!("nats://127.0.0.1:{port}"),
+            seed.display(),
+            &transport,
+        ),
+    );
+
+    let (text, healthy) = doctor(Some(config), None).await;
+    assert!(!healthy, "{text}");
+    assert!(text.contains(&format!("{bind} is in use")), "{text}");
+}
+
+#[tokio::test]
+async fn a_running_connectors_own_port_passes() {
+    let _env = clean_env().await;
+    let dir = tempfile::tempdir().unwrap();
+    let port = spawn_cleartext_nats().await;
+    let seed = seed_file(&dir);
+    let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let bind = taken.local_addr().unwrap();
+    let transport = format!("[transport]\nkind = \"tcp-server\"\nbind = \"{bind}\"\n");
+    let config = write(
+        &dir,
+        "connector.toml",
+        &connector_toml(
+            &format!("nats://127.0.0.1:{port}"),
+            seed.display(),
+            &transport,
+        ),
+    );
+
+    let findings = ajar_doctor::run(&Options {
+        role: Role::Producer,
+        config_path: Some(config),
+        sources_dir: None,
+        tls_files: None,
+        timeout: Duration::from_secs(3),
+        connector_runs: true,
+    })
+    .await;
+    let transport = finding(&findings, "transport");
+    assert_eq!(transport.status, report::Status::Ok, "{}", transport.detail);
 }

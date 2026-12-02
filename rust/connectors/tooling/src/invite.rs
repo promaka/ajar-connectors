@@ -82,6 +82,12 @@ impl ConnectorType {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// True for the tools released from this repository under the same naming, which are
+    /// not connector types.
+    pub fn is_tool(&self) -> bool {
+        ["connectors", "doctor", "up"].contains(&self.as_str())
+    }
 }
 
 impl TryFrom<String> for ConnectorType {
@@ -149,8 +155,10 @@ pub struct ProducerInvite {
     pub entity_types: Vec<String>,
     /// Set when the invite added types to the ontology.
     pub ontology_version: Option<String>,
-    /// The connector's `[transport]` table, checked by the connector itself.
-    pub transport: serde_json::Map<String, serde_json::Value>,
+    /// The connector's `[transport]` table, checked by the connector itself. Absent when
+    /// the connector machine sets it as it joins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -543,10 +551,7 @@ mod tests {
             subject: "ajar.ingest.radar-1".into(),
             entity_types: vec!["mim:".into()],
             ontology_version: None,
-            transport: serde_json::json!({"kind": "tcp-client", "connect": "10.0.0.6:30003"})
-                .as_object()
-                .unwrap()
-                .clone(),
+            transport: Some(crate::transport::parse("tcp-client:10.0.0.6:30003").unwrap()),
         })
     }
 
@@ -649,6 +654,18 @@ mod tests {
             mode, 0o600,
             "private keys are unpacked readable by the owner only"
         );
+    }
+
+    #[test]
+    fn producer_invite_without_a_transport_leaves_it_to_the_join() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut invite = producer();
+        if let Invite::Producer(p) = &mut invite {
+            p.transport = None;
+        }
+        let path = write_invite(tmp.path(), &invite, &WITH_KEYS);
+        let checked = CheckedInvite::open(&path, &tmp.path().join("open")).unwrap();
+        assert_eq!(checked.invite(), &invite);
     }
 
     #[test]

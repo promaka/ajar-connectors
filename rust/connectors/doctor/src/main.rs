@@ -53,6 +53,7 @@ async fn main() {
         sources_dir,
         tls_files: None,
         timeout: Duration::from_secs(timeout_secs),
+        connector_runs: false,
     };
 
     println!(
