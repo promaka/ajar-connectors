@@ -51,11 +51,17 @@ pub enum Colour {
 #[derive(Debug, Default)]
 pub struct Plan {
     steps: Vec<String>,
+    default_no: bool,
 }
 
 impl Plan {
     pub fn add_step(&mut self, step: impl Into<String>) {
         self.steps.push(step.into());
+    }
+
+    /// Makes Continue default to No, for a plan that is hard to undo.
+    pub fn default_to_no(&mut self) {
+        self.default_no = true;
     }
 }
 
@@ -413,7 +419,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         for step in &plan.steps {
             self.say(&format!("  - {step}"))?;
         }
-        let go = yes || self.ask_yes_no("Continue?", "--yes", true)?;
+        let go = yes || self.ask_yes_no("Continue?", "--yes", !plan.default_no)?;
         writeln!(self.output)?;
         Ok(go)
     }
@@ -646,5 +652,15 @@ mod tests {
 
         let mut prompt = answering("n\n");
         assert!(!prompt.confirm(&plan, false).unwrap());
+    }
+
+    #[test]
+    fn enter_stops_a_plan_that_defaults_to_no() {
+        let mut plan = Plan::default();
+        plan.add_step("change what connectors depend on");
+        plan.default_to_no();
+        let mut prompt = answering("\n");
+        assert!(!prompt.confirm(&plan, false).unwrap());
+        assert!(shown(&prompt).contains("[y/N]"), "{}", shown(&prompt));
     }
 }
