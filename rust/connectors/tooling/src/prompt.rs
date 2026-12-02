@@ -38,6 +38,15 @@ impl<T> MenuOption<T> {
     }
 }
 
+/// The colours a line can have, for what plain text and `warn` can't show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Colour {
+    Green,
+    Cyan,
+    Yellow,
+    Red,
+}
+
 /// The steps a command takes, shown as "This will:" before it asks to continue.
 #[derive(Debug, Default)]
 pub struct Plan {
@@ -111,6 +120,20 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
             self.output,
             "{label} {}",
             with_code(self.colour, text)
+        )?)
+    }
+
+    pub fn say_coloured(&mut self, colour: Colour, text: &str) -> Result<(), PromptError> {
+        let style = match colour {
+            Colour::Green => ContentStyle::new().green(),
+            Colour::Cyan => ContentStyle::new().cyan(),
+            Colour::Yellow => ContentStyle::new().yellow(),
+            Colour::Red => ContentStyle::new().red(),
+        };
+        Ok(writeln!(
+            self.output,
+            "{}",
+            paint(self.colour, text, style)
         )?)
     }
 
