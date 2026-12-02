@@ -84,7 +84,7 @@ impl Prompt {
     pub fn terminal() -> Prompt {
         let interactive = std::io::stdin().is_terminal();
         let output_is_terminal = is_capable_terminal(&std::io::stdout());
-        let mut args = std::env::args();
+        let mut args = std::env::args_os().map(|arg| arg.to_string_lossy().into_owned());
         let program = args.next().unwrap_or_default();
         let program = Path::new(&program)
             .file_name()

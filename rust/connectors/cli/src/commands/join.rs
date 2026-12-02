@@ -69,9 +69,9 @@ pub enum RoleArg {
 }
 
 pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Result<()> {
-    // Doctor steps that need the network. `--no-start` lets the join go ahead when only these
-    // fail.
-    const NETWORK_STEPS: [&str; 4] = ["endpoint", "tls handshake", "clock", "target"];
+    // Doctor steps about what the connector meets once it starts: the network and its feed.
+    // `--no-start` lets the join go ahead when only these fail.
+    const START_STEPS: [&str; 5] = ["endpoint", "tls handshake", "clock", "target", "transport"];
     prompt.say(&format!("Joining with {}...", args.invite.display()))?;
     let root = ctx.root()?;
     let mut staged = StagedInstance::stage(root, &args.invite)?;
@@ -156,7 +156,7 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
     let blocking: Vec<&str> = failed
         .iter()
         .copied()
-        .filter(|step| !(args.no_start && NETWORK_STEPS.contains(step)))
+        .filter(|step| !(args.no_start && START_STEPS.contains(step)))
         .collect();
     if args.check {
         prompt.note("Checked only: nothing was changed.")?;
@@ -166,8 +166,8 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
         return Ok(());
     }
     if !blocking.is_empty() {
-        let network_only = blocking.iter().all(|step| NETWORK_STEPS.contains(step));
-        let way_out = if network_only {
+        let start_only = blocking.iter().all(|step| START_STEPS.contains(step));
+        let way_out = if start_only {
             ", or join with --no-start to create the instance without starting it"
         } else {
             ""

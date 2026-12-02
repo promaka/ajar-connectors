@@ -12,6 +12,7 @@ pub(crate) fn check(
     out: &mut Vec<Finding>,
     transport: Option<&common::Transport>,
     timeout: Duration,
+    connector_runs: bool,
 ) {
     match transport {
         Some(common::Transport::UdpMulticast {
@@ -86,6 +87,14 @@ pub(crate) fn check(
                 ));
             }
         }
+        Some(
+            common::Transport::TcpServer { bind, .. }
+            | common::Transport::HttpServer { bind, .. }
+            | common::Transport::Udp { bind },
+        ) if connector_runs => out.push(Finding::ok(
+            "transport",
+            format!("{bind} is the running connector's"),
+        )),
         Some(
             common::Transport::TcpServer { bind, .. } | common::Transport::HttpServer { bind, .. },
         ) => listen_check(out, bind, std::net::TcpListener::bind(bind).map(drop)),

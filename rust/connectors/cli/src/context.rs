@@ -176,6 +176,11 @@ impl Context {
         }
         Ok(root)
     }
+
+    /// The folder this binary is set up in, also when the user running it may not use it.
+    pub fn root_dir(&self) -> Option<&Path> {
+        self.root.as_ref().map(Root::path)
+    }
 }
 
 /// A context for running a command in a test, as a user who is not root.

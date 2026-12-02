@@ -27,10 +27,10 @@ pub fn run(ctx: &Context, prompt: &mut Prompt, args: SetupArgs) -> anyhow::Resul
     const ALL_USERS_DIR: &str = "/opt/ajar-connectors";
     const ALL_USERS_LINK: &str = "/usr/local/bin/ajar-connectors";
     prompt.say("Setting up Ajar Connectors on this machine...")?;
-    if let Ok(root) = ctx.root() {
+    if let Some(dir) = ctx.root_dir() {
         anyhow::bail!(
             "this ajar-connectors is already set up in {}",
-            root.path().display()
+            dir.display()
         );
     }
     let as_root = ctx.as_root;

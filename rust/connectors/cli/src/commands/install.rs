@@ -295,10 +295,10 @@ pub fn update(ctx: &Context, prompt: &mut Prompt, args: UpdateArgs) -> anyhow::R
         let mut instance = Instance::load(root, &connector_id)?;
         let old_version = instance.record.version.clone();
         let was_running = matches!(instance.state()?, ProcessState::Running(_));
+        instance.set_version(root, version.clone())?;
         if was_running {
             instance.stop(false)?;
         }
-        instance.set_version(root, version.clone())?;
         if !was_running {
             prompt.say(&format!("Moved {connector_id} to {version}."))?;
             continue;

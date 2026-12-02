@@ -75,7 +75,7 @@ fn main() -> ExitCode {
             Command::Start(args) => instance::start(&ctx, &mut prompt, args),
             Command::Stop(args) => instance::stop(&ctx, &mut prompt, args),
             Command::Status => instance::status(&ctx, &mut prompt),
-            Command::Logs(args) => instance::logs(&ctx, &mut prompt, args),
+            Command::Logs(args) => instance::logs(&ctx, args),
             Command::Check(args) => instance::check(&ctx, &mut prompt, args),
             Command::Remove(args) => instance::remove(&ctx, &mut prompt, args),
         }

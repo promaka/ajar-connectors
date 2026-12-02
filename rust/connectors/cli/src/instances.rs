@@ -181,6 +181,7 @@ impl Instance {
                 key: path(InviteFile::MtlsKey),
             }),
             timeout: Duration::from_secs(5),
+            connector_runs: matches!(self.state()?, ProcessState::Running(_)),
         };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()

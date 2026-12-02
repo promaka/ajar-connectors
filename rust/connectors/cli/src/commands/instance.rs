@@ -3,7 +3,7 @@
 //! `check` and `remove`.
 
 use std::fs::File;
-use std::io::{ErrorKind, Read, Seek, SeekFrom};
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
@@ -186,7 +186,7 @@ pub fn status(ctx: &Context, prompt: &mut Prompt) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn logs(ctx: &Context, prompt: &mut Prompt, args: LogsArgs) -> anyhow::Result<()> {
+pub fn logs(ctx: &Context, args: LogsArgs) -> anyhow::Result<()> {
     const TAIL_BYTES: u64 = 256 * 1024;
     let root = ctx.root()?;
     let instance = Instance::load(root, &ConnectorId::try_from(args.connector_id)?)?;
@@ -209,8 +209,10 @@ pub fn logs(ctx: &Context, prompt: &mut Prompt, args: LogsArgs) -> anyhow::Resul
         .with_context(|| format!("reading {}", path.display()))?;
     let text = String::from_utf8_lossy(&bytes);
     let lines: Vec<&str> = text.lines().collect();
+    // Straight to stdout, so the lines show exactly as the connector wrote them.
+    let mut stdout = std::io::stdout().lock();
     for line in &lines[lines.len().saturating_sub(args.lines)..] {
-        prompt.say(line)?;
+        writeln!(stdout, "{line}")?;
     }
 
     if !args.follow {
@@ -221,9 +223,10 @@ pub fn logs(ctx: &Context, prompt: &mut Prompt, args: LogsArgs) -> anyhow::Resul
         std::thread::sleep(Duration::from_millis(500));
         file.read_to_end(&mut partial)
             .with_context(|| format!("reading {}", path.display()))?;
-        while let Some(end) = partial.iter().position(|byte| *byte == b'\n') {
-            let line: Vec<u8> = partial.drain(..=end).collect();
-            prompt.say(String::from_utf8_lossy(&line).trim_end())?;
+        if let Some(end) = partial.iter().rposition(|byte| *byte == b'\n') {
+            stdout.write_all(&partial[..=end])?;
+            stdout.flush()?;
+            partial.drain(..=end);
         }
     }
 }
@@ -243,6 +246,7 @@ pub fn check(ctx: &Context, prompt: &mut Prompt, args: CheckArgs) -> anyhow::Res
             sources_dir: None,
             tls_files: None,
             timeout: Duration::from_secs(5),
+            connector_runs: false,
         };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -281,6 +285,7 @@ pub fn remove(ctx: &Context, prompt: &mut Prompt, args: RemoveArgs) -> anyhow::R
          operator revokes it",
         root.instance_dir(&connector_id).display()
     ));
+    plan.default_to_no();
     if !prompt.confirm(&plan, args.yes)? {
         prompt.note("Nothing was changed.")?;
         return Ok(());

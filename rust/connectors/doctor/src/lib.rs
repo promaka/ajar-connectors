@@ -31,6 +31,8 @@ pub struct Options {
     pub tls_files: Option<TlsFiles>,
     /// Deadline per network operation.
     pub timeout: Duration,
+    /// The connector already runs with this config, so the port it listens on is its own.
+    pub connector_runs: bool,
 }
 
 pub struct TlsFiles {
@@ -153,7 +155,12 @@ pub async fn run(opts: &Options) -> Vec<Finding> {
             let verifying_hex = check_signing_key(&mut out, producer);
             check_spool(&mut out, producer);
             check_marking(&mut out, producer);
-            transport::check(&mut out, producer.transport.as_ref(), opts.timeout);
+            transport::check(
+                &mut out,
+                producer.transport.as_ref(),
+                opts.timeout,
+                opts.connector_runs,
+            );
             check_registration(
                 &mut out,
                 &cfg,

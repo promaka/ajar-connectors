@@ -223,6 +223,7 @@ async fn doctor(config_path: Option<String>, sources_dir: Option<&Path>) -> (Str
         sources_dir: sources_dir.map(|d| d.to_str().unwrap().to_string()),
         tls_files: None,
         timeout: Duration::from_secs(3),
+        connector_runs: false,
     })
     .await;
     report::render(&findings)
@@ -789,6 +790,7 @@ async fn consumer_findings(target: &str) -> Vec<report::Finding> {
         sources_dir: None,
         tls_files: None,
         timeout: Duration::from_secs(3),
+        connector_runs: false,
     })
     .await
 }
@@ -883,4 +885,36 @@ async fn a_port_another_program_listens_on_fails() {
     let (text, healthy) = doctor(Some(config), None).await;
     assert!(!healthy, "{text}");
     assert!(text.contains(&format!("{bind} is in use")), "{text}");
+}
+
+#[tokio::test]
+async fn a_running_connectors_own_port_passes() {
+    let _env = clean_env().await;
+    let dir = tempfile::tempdir().unwrap();
+    let port = spawn_cleartext_nats().await;
+    let seed = seed_file(&dir);
+    let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let bind = taken.local_addr().unwrap();
+    let transport = format!("[transport]\nkind = \"tcp-server\"\nbind = \"{bind}\"\n");
+    let config = write(
+        &dir,
+        "connector.toml",
+        &connector_toml(
+            &format!("nats://127.0.0.1:{port}"),
+            seed.display(),
+            &transport,
+        ),
+    );
+
+    let findings = ajar_doctor::run(&Options {
+        role: Role::Producer,
+        config_path: Some(config),
+        sources_dir: None,
+        tls_files: None,
+        timeout: Duration::from_secs(3),
+        connector_runs: true,
+    })
+    .await;
+    let transport = finding(&findings, "transport");
+    assert_eq!(transport.status, report::Status::Ok, "{}", transport.detail);
 }
