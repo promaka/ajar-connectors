@@ -7,6 +7,8 @@ version follows semver (see CONTRIBUTING.md, "Releases").
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-03
+
 ### Added
 
 - `ajar-connectors`, the one command for a machine that runs connectors:

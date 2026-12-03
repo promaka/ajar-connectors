@@ -37,5 +37,5 @@ sha2.workspace = true
 
 # See CONTRIBUTING.md, "Releases".
 [package.metadata.ajar]
-release = false
+release = true
 image = false
