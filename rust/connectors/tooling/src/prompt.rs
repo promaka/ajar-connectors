@@ -197,15 +197,14 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         }
         self.say(&paint(self.colour, question, ContentStyle::new().bold()))?;
         for (number, option) in (1..).zip(options) {
-            let line = match &option.unavailable {
-                None => format!("  {number}) {}", option.label),
-                Some(reason) => paint(
-                    self.colour,
-                    &format!("  {number}) {} (not available: {reason})", option.label),
-                    ContentStyle::new().dim(),
-                ),
+            let prefix = format!("  {number}) ");
+            let Some(reason) = &option.unavailable else {
+                self.say(&format!("{prefix}{}", option.label))?;
+                continue;
             };
-            self.say(&line)?;
+            for line in unavailable_lines(&prefix, &option.label, reason, text_width()) {
+                self.say(&paint(self.colour, &line, ContentStyle::new().dim()))?;
+            }
         }
         loop {
             let answer = self.read_answer(&format!("Choose 1-{}: ", options.len()), question)?;
@@ -249,10 +248,14 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         loop {
             self.draw_top(question, explanation)?;
             for (index, option) in options.iter().enumerate() {
-                let line = if let Some(reason) = &option.unavailable {
-                    let line = format!("  {} (not available: {reason})", option.label);
-                    paint(self.colour, &line, ContentStyle::new().dim())
-                } else if cursor == Some(index) {
+                if let Some(reason) = &option.unavailable {
+                    for line in unavailable_lines("  ", &option.label, reason, text_width()) {
+                        let line = paint(self.colour, &line, ContentStyle::new().dim());
+                        write!(self.output, "{line}\r\n")?;
+                    }
+                    continue;
+                }
+                let line = if cursor == Some(index) {
                     let line = format!("> {}", option.label);
                     paint(self.colour, &line, ContentStyle::new().cyan().bold())
                 } else {
@@ -545,6 +548,20 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
     lines
 }
 
+/// An unavailable option: the reason after the label, or on the next line and further in
+/// when one line would be longer than `width`.
+fn unavailable_lines(prefix: &str, label: &str, reason: &str, width: usize) -> Vec<String> {
+    let line = format!("{prefix}{label} (not available: {reason})");
+    if line.chars().count() <= width {
+        return vec![line];
+    }
+    let indent = " ".repeat(prefix.chars().count() + 4);
+    vec![
+        format!("{prefix}{label}"),
+        format!("{indent}not available: {reason}"),
+    ]
+}
+
 /// The nearest available option above or below `from`, or `from` when there is none.
 fn step<T>(options: &[MenuOption<T>], from: usize, down: bool) -> usize {
     let available = |index: &usize| options[*index].unavailable.is_none();
@@ -650,6 +667,26 @@ mod tests {
             MenuOption::unavailable("~/.ajar-connectors", "home", "running as root"),
             MenuOption::available("another folder", "other"),
         ]
+    }
+
+    #[test]
+    fn a_long_reason_goes_under_its_option() {
+        assert_eq!(
+            unavailable_lines("  ", "S3", "needs the image", 40),
+            ["  S3 (not available: needs the image)"]
+        );
+        assert_eq!(
+            unavailable_lines(
+                "  ",
+                "S3",
+                "needs the image ghcr.io/promaka/ajar-backup",
+                40
+            ),
+            [
+                "  S3",
+                "      not available: needs the image ghcr.io/promaka/ajar-backup"
+            ]
+        );
     }
 
     #[test]
