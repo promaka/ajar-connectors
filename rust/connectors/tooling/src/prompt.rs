@@ -5,8 +5,10 @@
 //! the command and the answers so far, menus take the arrow keys, and text between backticks is
 //! coloured; `NO_COLOR` turns colours off.
 
+use std::fmt::Display;
 use std::io::{BufRead, IsTerminal, StdinLock, Stdout, Write};
 use std::path::Path;
+use std::str::FromStr;
 
 use crossterm::cursor::{Hide, MoveTo, Show};
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
@@ -275,11 +277,23 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         flag: &str,
         default: Option<&str>,
     ) -> Result<String, PromptError> {
+        self.ask_checked(question, flag, default, |answer| Ok(answer.to_owned()))
+    }
+
+    /// Asks for text until `check` takes the answer, showing why it doesn't under the question.
+    /// Only the answer taken is folded.
+    fn ask_checked<T>(
+        &mut self,
+        question: &str,
+        flag: &str,
+        default: Option<&str>,
+        mut check: impl FnMut(&str) -> Result<T, String>,
+    ) -> Result<T, PromptError> {
         self.refuse_without_terminal(question, flag)?;
         if self.full_screen {
-            let answer = self.ask_on_screen(question, default)?;
+            let (answer, value) = self.ask_on_screen(question, default, &mut check)?;
             self.fold(question, &answer)?;
-            return Ok(answer);
+            return Ok(value);
         }
         writeln!(self.output)?;
         let bold = paint(self.colour, question, ContentStyle::new().bold());
@@ -288,37 +302,44 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
             None => format!("{bold}: "),
         };
         loop {
-            let answer = self.read_answer(&shown, question)?;
-            if !answer.is_empty() {
-                return Ok(answer);
+            let typed = self.read_answer(&shown, question)?;
+            let answer = if !typed.is_empty() {
+                typed
+            } else if let Some(default) = default {
+                default.to_owned()
+            } else {
+                self.say("an answer is needed")?;
+                continue;
+            };
+            match check(&answer) {
+                Ok(value) => return Ok(value),
+                Err(problem) => self.warn(&problem)?,
             }
-            if let Some(default) = default {
-                return Ok(default.to_owned());
-            }
-            self.say("an answer is needed")?;
         }
     }
 
     /// A text question on a screen of its own. Typing and Backspace edit the answer; the
     /// terminal draws nothing itself in raw mode, so the line is drawn again after every key.
-    fn ask_on_screen(
+    fn ask_on_screen<T>(
         &mut self,
         question: &str,
         default: Option<&str>,
-    ) -> Result<String, PromptError> {
+        check: &mut impl FnMut(&str) -> Result<T, String>,
+    ) -> Result<(String, T), PromptError> {
         let hint = match default {
             Some(default) => format!("Enter keeps {default} · Esc stop"),
             None => "Enter accept · Esc stop".to_owned(),
         };
         let hint = paint(self.colour, &hint, ContentStyle::new().dim());
         let mut typed = String::new();
-        let mut needed = false;
+        let mut problem: Option<String> = None;
         let _screen = FullScreen::enter()?;
         loop {
             self.draw_top(question)?;
             write!(self.output, "{hint}\r\n\r\n")?;
-            if needed {
-                write!(self.output, "an answer is needed\r\n")?;
+            if let Some(problem) = &problem {
+                let problem = paint(self.colour, problem, ContentStyle::new().yellow());
+                write!(self.output, "{problem}\r\n")?;
             }
             write!(self.output, "> {typed}")?;
             crossterm::queue!(self.output, Show)?;
@@ -336,14 +357,18 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
                     return Err(PromptError::Stopped(question.to_owned()))
                 }
                 KeyCode::Enter => {
-                    let answer = typed.trim();
-                    if !answer.is_empty() {
-                        return Ok(answer.to_owned());
+                    let answer = if !typed.trim().is_empty() {
+                        typed.trim().to_owned()
+                    } else if let Some(default) = default {
+                        default.to_owned()
+                    } else {
+                        problem = Some("an answer is needed".to_owned());
+                        continue;
+                    };
+                    match check(&answer) {
+                        Ok(value) => return Ok((answer, value)),
+                        Err(e) => problem = Some(e),
                     }
-                    if let Some(default) = default {
-                        return Ok(default.to_owned());
-                    }
-                    needed = true;
                 }
                 KeyCode::Backspace => {
                     typed.pop();
@@ -383,6 +408,22 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         writeln!(self.output, "{shown_question} {shown_answer}")?;
         self.answers.push((question.to_owned(), answer.to_owned()));
         Ok(())
+    }
+
+    /// Asks for text until it parses as `T`, saying why each answer that doesn't is wrong.
+    pub fn ask_parsed<T>(
+        &mut self,
+        question: &str,
+        flag: &str,
+        default: Option<&str>,
+    ) -> Result<T, PromptError>
+    where
+        T: FromStr,
+        T::Err: Display,
+    {
+        self.ask_checked(question, flag, default, |answer| {
+            answer.parse().map_err(|e: T::Err| e.to_string())
+        })
     }
 
     pub fn ask_yes_no(
@@ -629,6 +670,18 @@ mod tests {
             "radar-1"
         );
         assert!(!prompt.ask_yes_no("Delete it?", "--delete", false).unwrap());
+    }
+
+    #[test]
+    fn answer_that_does_not_parse_is_asked_again() {
+        let mut prompt = answering("fast\n9600\n");
+        let baud: u32 = prompt.ask_parsed("Baud rate", "--baud", None).unwrap();
+        assert_eq!(baud, 9600);
+        assert!(
+            shown(&prompt).contains("invalid digit"),
+            "{}",
+            shown(&prompt)
+        );
     }
 
     #[test]
