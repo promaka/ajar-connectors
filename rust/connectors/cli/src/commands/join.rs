@@ -288,10 +288,7 @@ fn ask_transport(
         ],
         "serial" => {
             let device = ask("Serial device", Some("/dev/ttyUSB0"))?;
-            let baud = ask("Baud rate", Some("38400"))?;
-            let baud: u32 = baud
-                .parse()
-                .with_context(|| format!("{baud} is not a baud rate"))?;
+            let baud: u32 = prompt.ask_parsed("Baud rate", "--transport", Some("38400"))?;
             vec![("device", device.into()), ("baud", baud.into())]
         }
         "file" => vec![("path", ask("File to follow", None)?.into())],
