@@ -71,7 +71,7 @@ pub struct Prompt<R = StdinLock<'static>, W = Stdout> {
     input: R,
     output: W,
     interactive: bool,
-    /// Stdin is the terminal itself, so a secret can be read with its echo off.
+    /// Stdin is a terminal whose echo can be switched off for a secret.
     terminal_input: bool,
     /// Menus and text questions open on a screen of their own: stdin and stdout are both a
     /// terminal that can move the cursor.
@@ -160,8 +160,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         self.choose_explained(question, None, flag, options)
     }
 
-    /// `choose`, with an explanation above the question, wrapped to the terminal up to 80
-    /// columns. The answer is folded without it, so it shows only while choosing.
+    /// `choose`, with an explanation above the question.
     pub fn choose_explained<'a, T>(
         &mut self,
         question: &str,
@@ -307,15 +306,12 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         })
     }
 
-    /// Asks for a secret, such as a key pasted from a password manager. What is typed never
-    /// shows: a dot per character on a screen of its own, nothing otherwise, and the answer
-    /// is folded as `(hidden)`.
+    /// Asks without showing what is typed.
     pub fn ask_secret(&mut self, question: &str, flag: &str) -> Result<String, PromptError> {
         self.ask_checked(question, flag, None, true, |answer| Ok(answer.to_owned()))
     }
 
-    /// Asks for text until `check` takes the answer, showing why it doesn't under the question.
-    /// Only the answer taken is folded.
+    /// Asks until `check` accepts the answer, showing its error under the question.
     fn ask_checked<T>(
         &mut self,
         question: &str,
@@ -536,8 +532,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         Ok(line.trim().to_owned())
     }
 
-    /// `read_answer` with the terminal's echo off: the keys are read one by one in raw mode,
-    /// so nothing typed or pasted shows.
+    /// `read_answer` with the echo off.
     fn read_hidden(&mut self, shown: &str, question: &str) -> Result<String, PromptError> {
         if !self.terminal_input {
             return self.read_answer(shown, question);
@@ -545,34 +540,30 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         write!(self.output, "{shown}")?;
         self.output.flush()?;
         crossterm::terminal::enable_raw_mode()?;
-        let typed = read_keys(question);
+        let mut typed = String::new();
+        let read = loop {
+            let key = match crossterm::event::read() {
+                Ok(Event::Key(key)) if key.kind == KeyEventKind::Press => key,
+                Ok(_) => continue,
+                Err(e) => break Err(e.into()),
+            };
+            let control = key.modifiers.contains(KeyModifiers::CONTROL);
+            match key.code {
+                KeyCode::Enter => break Ok(typed.trim().to_owned()),
+                KeyCode::Esc => break Err(PromptError::Stopped(question.to_owned())),
+                KeyCode::Char('c') if control => {
+                    break Err(PromptError::Stopped(question.to_owned()))
+                }
+                KeyCode::Backspace => {
+                    typed.pop();
+                }
+                KeyCode::Char(c) if !control => typed.push(c),
+                _ => {}
+            }
+        };
         crossterm::terminal::disable_raw_mode()?;
         writeln!(self.output)?;
-        typed
-    }
-}
-
-/// Keys up to Enter, in raw mode. Backspace takes the last one back; Esc and Ctrl-C stop.
-fn read_keys(question: &str) -> Result<String, PromptError> {
-    let mut typed = String::new();
-    loop {
-        let Event::Key(key) = crossterm::event::read()? else {
-            continue;
-        };
-        if key.kind != KeyEventKind::Press {
-            continue;
-        }
-        let control = key.modifiers.contains(KeyModifiers::CONTROL);
-        match key.code {
-            KeyCode::Enter => return Ok(typed.trim().to_owned()),
-            KeyCode::Esc => return Err(PromptError::Stopped(question.to_owned())),
-            KeyCode::Char('c') if control => return Err(PromptError::Stopped(question.to_owned())),
-            KeyCode::Backspace => {
-                typed.pop();
-            }
-            KeyCode::Char(c) if !control => typed.push(c),
-            _ => {}
-        }
+        read
     }
 }
 
@@ -583,7 +574,7 @@ pub fn print_error(text: &str) {
     eprintln!("{label} {}", with_code(colour, text));
 }
 
-/// The width text wraps at: the terminal's, up to 80 columns.
+/// The terminal's width, capped at a readable line length.
 fn text_width() -> usize {
     crossterm::terminal::size()
         .map_or(80, |(columns, _)| usize::from(columns))
