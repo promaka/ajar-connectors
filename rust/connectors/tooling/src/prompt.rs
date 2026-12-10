@@ -71,6 +71,8 @@ pub struct Prompt<R = StdinLock<'static>, W = Stdout> {
     input: R,
     output: W,
     interactive: bool,
+    /// Stdin is the terminal itself, so a secret can be read with its echo off.
+    terminal_input: bool,
     /// Menus and text questions open on a screen of their own: stdin and stdout are both a
     /// terminal that can move the cursor.
     full_screen: bool,
@@ -97,6 +99,7 @@ impl Prompt {
             .join(" ");
         Prompt {
             interactive,
+            terminal_input: interactive,
             full_screen: interactive && output_is_terminal,
             colour: output_is_terminal && colour_allowed(),
             title,
@@ -299,7 +302,16 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         flag: &str,
         default: Option<&str>,
     ) -> Result<String, PromptError> {
-        self.ask_checked(question, flag, default, |answer| Ok(answer.to_owned()))
+        self.ask_checked(question, flag, default, false, |answer| {
+            Ok(answer.to_owned())
+        })
+    }
+
+    /// Asks for a secret, such as a key pasted from a password manager. What is typed never
+    /// shows: a dot per character on a screen of its own, nothing otherwise, and the answer
+    /// is folded as `(hidden)`.
+    pub fn ask_secret(&mut self, question: &str, flag: &str) -> Result<String, PromptError> {
+        self.ask_checked(question, flag, None, true, |answer| Ok(answer.to_owned()))
     }
 
     /// Asks for text until `check` takes the answer, showing why it doesn't under the question.
@@ -309,12 +321,14 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         question: &str,
         flag: &str,
         default: Option<&str>,
+        hidden: bool,
         mut check: impl FnMut(&str) -> Result<T, String>,
     ) -> Result<T, PromptError> {
         self.refuse_without_terminal(question, flag)?;
         if self.full_screen {
-            let (answer, value) = self.ask_on_screen(question, default, &mut check)?;
-            self.fold(question, &answer)?;
+            let (answer, value) = self.ask_on_screen(question, default, hidden, &mut check)?;
+            let folded = if hidden { "(hidden)" } else { answer.as_str() };
+            self.fold(question, folded)?;
             return Ok(value);
         }
         writeln!(self.output)?;
@@ -324,7 +338,11 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
             None => format!("{bold}: "),
         };
         loop {
-            let typed = self.read_answer(&shown, question)?;
+            let typed = if hidden {
+                self.read_hidden(&shown, question)?
+            } else {
+                self.read_answer(&shown, question)?
+            };
             let answer = if !typed.is_empty() {
                 typed
             } else if let Some(default) = default {
@@ -346,6 +364,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         &mut self,
         question: &str,
         default: Option<&str>,
+        hidden: bool,
         check: &mut impl FnMut(&str) -> Result<T, String>,
     ) -> Result<(String, T), PromptError> {
         let hint = match default {
@@ -363,7 +382,11 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
                 let problem = paint(self.colour, problem, ContentStyle::new().yellow());
                 write!(self.output, "{problem}\r\n")?;
             }
-            write!(self.output, "> {typed}")?;
+            if hidden {
+                write!(self.output, "> {}", "•".repeat(typed.chars().count()))?;
+            } else {
+                write!(self.output, "> {typed}")?;
+            }
             crossterm::queue!(self.output, Show)?;
             self.output.flush()?;
             let Event::Key(key) = crossterm::event::read()? else {
@@ -449,7 +472,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         T: FromStr,
         T::Err: Display,
     {
-        self.ask_checked(question, flag, default, |answer| {
+        self.ask_checked(question, flag, default, false, |answer| {
             answer.parse().map_err(|e: T::Err| e.to_string())
         })
     }
@@ -511,6 +534,45 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
             return Err(PromptError::Closed(question.to_owned()));
         }
         Ok(line.trim().to_owned())
+    }
+
+    /// `read_answer` with the terminal's echo off: the keys are read one by one in raw mode,
+    /// so nothing typed or pasted shows.
+    fn read_hidden(&mut self, shown: &str, question: &str) -> Result<String, PromptError> {
+        if !self.terminal_input {
+            return self.read_answer(shown, question);
+        }
+        write!(self.output, "{shown}")?;
+        self.output.flush()?;
+        crossterm::terminal::enable_raw_mode()?;
+        let typed = read_keys(question);
+        crossterm::terminal::disable_raw_mode()?;
+        writeln!(self.output)?;
+        typed
+    }
+}
+
+/// Keys up to Enter, in raw mode. Backspace takes the last one back; Esc and Ctrl-C stop.
+fn read_keys(question: &str) -> Result<String, PromptError> {
+    let mut typed = String::new();
+    loop {
+        let Event::Key(key) = crossterm::event::read()? else {
+            continue;
+        };
+        if key.kind != KeyEventKind::Press {
+            continue;
+        }
+        let control = key.modifiers.contains(KeyModifiers::CONTROL);
+        match key.code {
+            KeyCode::Enter => return Ok(typed.trim().to_owned()),
+            KeyCode::Esc => return Err(PromptError::Stopped(question.to_owned())),
+            KeyCode::Char('c') if control => return Err(PromptError::Stopped(question.to_owned())),
+            KeyCode::Backspace => {
+                typed.pop();
+            }
+            KeyCode::Char(c) if !control => typed.push(c),
+            _ => {}
+        }
     }
 }
 
@@ -650,6 +712,7 @@ mod tests {
             input: Cursor::new(input.as_bytes().to_vec()),
             output: Vec::new(),
             interactive: true,
+            terminal_input: false,
             full_screen: false,
             title: String::new(),
             answers: Vec::new(),
@@ -667,6 +730,16 @@ mod tests {
             MenuOption::unavailable("~/.ajar-connectors", "home", "running as root"),
             MenuOption::available("another folder", "other"),
         ]
+    }
+
+    #[test]
+    fn a_secret_is_returned_and_never_shown() {
+        let mut prompt = answering("\nkey-pasted-from-a-manager\n");
+        let secret = prompt.ask_secret("S3 secret key", "--secret-file").unwrap();
+        assert_eq!(secret, "key-pasted-from-a-manager");
+        let shown = shown(&prompt);
+        assert!(shown.contains("an answer is needed"), "{shown}");
+        assert!(!shown.contains("key-pasted"), "{shown}");
     }
 
     #[test]
