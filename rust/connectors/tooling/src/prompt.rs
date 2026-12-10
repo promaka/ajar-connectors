@@ -154,6 +154,18 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         flag: &str,
         options: &'a [MenuOption<T>],
     ) -> Result<&'a T, PromptError> {
+        self.choose_explained(question, None, flag, options)
+    }
+
+    /// `choose`, with an explanation above the question, wrapped to the terminal up to 80
+    /// columns. The answer is folded without it, so it shows only while choosing.
+    pub fn choose_explained<'a, T>(
+        &mut self,
+        question: &str,
+        explanation: Option<&str>,
+        flag: &str,
+        options: &'a [MenuOption<T>],
+    ) -> Result<&'a T, PromptError> {
         if options.iter().all(|option| option.unavailable.is_some()) {
             let reasons: Vec<String> = options
                 .iter()
@@ -172,11 +184,17 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         }
         self.refuse_without_terminal(question, flag)?;
         if self.full_screen {
-            let picked = &options[self.choose_on_screen(question, options)?];
+            let picked = &options[self.choose_on_screen(question, explanation, options)?];
             self.fold(question, &picked.label)?;
             return Ok(&picked.value);
         }
         writeln!(self.output)?;
+        if let Some(explanation) = explanation {
+            for line in wrap(explanation, text_width()) {
+                self.say(&line)?;
+            }
+            writeln!(self.output)?;
+        }
         self.say(&paint(self.colour, question, ContentStyle::new().bold()))?;
         for (number, option) in (1..).zip(options) {
             let line = match &option.unavailable {
@@ -216,6 +234,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
     fn choose_on_screen<T>(
         &mut self,
         question: &str,
+        explanation: Option<&str>,
         options: &[MenuOption<T>],
     ) -> Result<usize, PromptError> {
         let hint = paint(
@@ -228,7 +247,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
             .position(|option| option.unavailable.is_none());
         let _screen = FullScreen::enter()?;
         loop {
-            self.draw_top(question)?;
+            self.draw_top(question, explanation)?;
             for (index, option) in options.iter().enumerate() {
                 let line = if let Some(reason) = &option.unavailable {
                     let line = format!("  {} (not available: {reason})", option.label);
@@ -335,7 +354,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         let mut problem: Option<String> = None;
         let _screen = FullScreen::enter()?;
         loop {
-            self.draw_top(question)?;
+            self.draw_top(question, None)?;
             write!(self.output, "{hint}\r\n\r\n")?;
             if let Some(problem) = &problem {
                 let problem = paint(self.colour, problem, ContentStyle::new().yellow());
@@ -380,7 +399,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
     }
 
     /// Clears the screen and draws the command, the answers so far and the question.
-    fn draw_top(&mut self, question: &str) -> Result<(), PromptError> {
+    fn draw_top(&mut self, question: &str, explanation: Option<&str>) -> Result<(), PromptError> {
         crossterm::queue!(self.output, MoveTo(0, 0), Clear(ClearType::All))?;
         let title = paint(self.colour, &self.title, ContentStyle::new().bold());
         write!(self.output, "{title}\r\n\r\n")?;
@@ -390,6 +409,12 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
             write!(self.output, "  {asked} {answer}\r\n")?;
         }
         if !self.answers.is_empty() {
+            write!(self.output, "\r\n")?;
+        }
+        if let Some(explanation) = explanation {
+            for line in wrap(explanation, text_width()) {
+                write!(self.output, "{line}\r\n")?;
+            }
             write!(self.output, "\r\n")?;
         }
         let question = paint(self.colour, question, ContentStyle::new().bold());
@@ -491,6 +516,33 @@ pub fn print_error(text: &str) {
     let colour = is_capable_terminal(&std::io::stderr()) && colour_allowed();
     let label = paint(colour, "error:", ContentStyle::new().red().bold());
     eprintln!("{label} {}", with_code(colour, text));
+}
+
+/// The width text wraps at: the terminal's, up to 80 columns.
+fn text_width() -> usize {
+    crossterm::terminal::size()
+        .map_or(80, |(columns, _)| usize::from(columns))
+        .min(80)
+}
+
+/// `text` in lines of at most `width` characters, broken between words. A longer word gets
+/// a line of its own.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+            lines.push(std::mem::take(&mut line));
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(word);
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
 }
 
 /// The nearest available option above or below `from`, or `from` when there is none.
@@ -598,6 +650,30 @@ mod tests {
             MenuOption::unavailable("~/.ajar-connectors", "home", "running as root"),
             MenuOption::available("another folder", "other"),
         ]
+    }
+
+    #[test]
+    fn text_wraps_between_words() {
+        assert_eq!(
+            wrap("Core stores events in its database", 16),
+            ["Core stores", "events in its", "database"]
+        );
+        assert_eq!(wrap("a verylongword b", 4), ["a", "verylongword", "b"]);
+    }
+
+    #[test]
+    fn explanation_shows_above_the_question() {
+        let mut prompt = answering("1\n");
+        let options = folders();
+        let explanation = "Connectors keep their state here.";
+        prompt
+            .choose_explained("Where?", Some(explanation), "--dir", &options)
+            .unwrap();
+        let shown = shown(&prompt);
+        let explained = shown.find(explanation).unwrap();
+        let question = shown.find("Where?").unwrap();
+        let first_option = shown.find("1) /opt/ajar-connectors").unwrap();
+        assert!(explained < question && question < first_option, "{shown}");
     }
 
     #[test]
