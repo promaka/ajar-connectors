@@ -31,7 +31,7 @@ with a Core that accepts `v1`.
 | [`ajar-adsb`](rust/connectors/adsb) | Air: ADS-B, SBS-1 / BaseStation | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/adsb-v0.7.0) | `ajar-connector-adsb` |
 | [`ajar-ais-nmea`](rust/connectors/ais-nmea) | Maritime: AIS over NMEA 0183 | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/ais-nmea-v0.7.0) | `ajar-connector-ais-nmea` |
 | [`ajar-gmti`](rust/connectors/gmti) | Land: STANAG 4607 GMTI | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/gmti-v0.7.0) | `ajar-connector-gmti` |
-| [`ajar-klv`](rust/connectors/klv) | ISR: STANAG 4609 / MISB ST 0601 | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/klv-v0.7.0) | `ajar-connector-klv` |
+| [`ajar-klv`](rust/connectors/klv) | ISR: STANAG 4609 / MISB ST 0601 | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/klv-v0.8.0) | `ajar-connector-klv` |
 | [`ajar-stanag4676`](rust/connectors/stanag4676) | ISR: STANAG 4676 tracking | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/stanag4676-v0.7.0) | `ajar-connector-stanag4676` |
 | [`ajar-mavlink`](rust/connectors/mavlink) | Unmanned: MAVLink | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/mavlink-v0.7.0) | `ajar-connector-mavlink` |
 | [`ajar-stanag4586`](rust/connectors/stanag4586) | Unmanned: STANAG 4586 UAS control | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/stanag4586-v0.7.0) | `ajar-connector-stanag4586` |

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! STANAG 4609 / MISB ST 0601 UAS Datalink Local Set (KLV) to `mim:aircraft`
 //! events, one per set that carries a sensor position. The tail number, else the
-//! platform designation, is the `source_uid`. Scaling follows MISB ST 0601.
+//! platform designation, is the `source_uid`. Sensor pointing, field of view and
+//! frame centre are attributes too. Scaling follows MISB ST 0601.
 
 use ajar_connector::{BuildError, Event, EventBuilder};
 use ajar_connector_common::{Enrichment, FrameParser, ParseError};
@@ -11,6 +12,44 @@ use time::OffsetDateTime;
 /// The Universal Label that opens a MISB ST 0601 UAS Datalink Local Set.
 const UAS_LS_KEY: [u8; 16] = [
     0x06, 0x0e, 0x2b, 0x34, 0x02, 0x0b, 0x01, 0x01, 0x0e, 0x01, 0x03, 0x01, 0x01, 0x00, 0x00, 0x00,
+];
+
+/// The integer an ST 0601 value is carried as.
+enum Int {
+    U16,
+    U32,
+    I32,
+}
+
+impl Int {
+    /// The value with the integer's full span scaled to `min..=max`. `None`
+    /// for a wrong length or the signed error indicator.
+    fn scale(&self, val: &[u8], min: f64, max: f64) -> Option<f64> {
+        let unsigned = |v: u32, full: u32| min + f64::from(v) * (max - min) / f64::from(full);
+        match self {
+            Int::U16 => be_u16(val).map(|v| unsigned(v.into(), u16::MAX.into())),
+            Int::U32 => val
+                .try_into()
+                .ok()
+                .map(|b| unsigned(u32::from_be_bytes(b), u32::MAX)),
+            Int::I32 => be_i32(val).and_then(|v| i32_angle(v, max)),
+        }
+    }
+}
+
+/// Sensor pointing and frame centre: tag, attribute key, wire integer, the
+/// range its full span maps to, and the decimals emitted.
+const SENSOR_TAGS: [(u32, &str, Int, f64, f64, usize); 10] = [
+    (16, "sensor_hfov_deg", Int::U16, 0.0, 180.0, 2),
+    (17, "sensor_vfov_deg", Int::U16, 0.0, 180.0, 2),
+    (18, "sensor_rel_azimuth_deg", Int::U32, 0.0, 360.0, 3),
+    (19, "sensor_rel_elevation_deg", Int::I32, -180.0, 180.0, 3),
+    (20, "sensor_rel_roll_deg", Int::U32, 0.0, 360.0, 3),
+    (21, "slant_range_m", Int::U32, 0.0, 5_000_000.0, 1),
+    (22, "target_width_m", Int::U16, 0.0, 10_000.0, 1),
+    (23, "frame_center_lat", Int::I32, -90.0, 90.0, 6),
+    (24, "frame_center_lon", Int::I32, -180.0, 180.0, 6),
+    (25, "frame_center_alt_m", Int::U16, -900.0, 19_000.0, 1),
 ];
 
 #[derive(Debug, PartialEq, thiserror::Error)]
@@ -43,6 +82,8 @@ pub struct UasMetadata {
     pub lat: f64,
     pub lon: f64,
     pub alt_m: Option<f64>,
+    /// One per `SENSOR_TAGS` row, in its unit.
+    pub sensor: [Option<f64>; SENSOR_TAGS.len()],
     /// UAS Local Set version.
     pub ls_version: Option<u8>,
     pub raw: Vec<u8>,
@@ -112,7 +153,12 @@ impl KlvParser {
                 14 => lon = be_i32(val).and_then(|v| i32_angle(v, 180.0)),
                 15 => m.alt_m = be_u16(val).map(|v| -900.0 + v as f64 * 19_900.0 / 65_535.0),
                 65 => m.ls_version = val.first().copied(),
-                _ => {}
+                _ => {
+                    if let Some(i) = SENSOR_TAGS.iter().position(|t| t.0 == tag) {
+                        let (_, _, int, min, max, _) = &SENSOR_TAGS[i];
+                        m.sensor[i] = int.scale(val, *min, *max);
+                    }
+                }
             }
         }
         let (Some(lat), Some(lon)) = (lat, lon) else {
@@ -156,6 +202,11 @@ impl KlvParser {
         }
         if let Some(deg) = m.roll_deg {
             b = b.attribute("roll", format!("{deg:.1}"));
+        }
+        for ((_, key, _, _, _, decimals), value) in SENSOR_TAGS.iter().zip(m.sensor) {
+            if let Some(v) = value {
+                b = b.attribute(*key, format!("{v:.decimals$}"));
+            }
         }
         b
     }
@@ -353,6 +404,55 @@ mod tests {
         assert_eq!(attr(&ev, "heading"), Some("270.0"));
         assert_eq!(attr(&ev, "platform_designation"), Some("PREDATOR"));
         assert_eq!(attr(&ev, "hostility"), Some("Friend"));
+    }
+
+    /// The example values of ST 0601 for tags 16 to 25.
+    #[test]
+    fn sensor_pointing_and_frame_centre_are_decoded() {
+        let lat = ((LAT * (i32::MAX as f64) / 90.0) as i32).to_be_bytes();
+        let set = build_set(&[
+            tlv(13, &lat),
+            tlv(14, &lat),
+            tlv(16, &[0xcd, 0x9c]),
+            tlv(17, &[0xd9, 0x17]),
+            tlv(18, &[0x72, 0x4a, 0x0a, 0x20]),
+            tlv(19, &[0x87, 0xf8, 0x4b, 0x86]),
+            tlv(20, &[0x7d, 0xc5, 0x5e, 0xce]),
+            tlv(21, &[0x03, 0x83, 0x09, 0x26]),
+            tlv(22, &[0x12, 0x81]),
+            tlv(23, &[0xf1, 0x01, 0xa2, 0x29]),
+            tlv(24, &[0x14, 0xbc, 0x08, 0x2b]),
+            tlv(25, &[0x34, 0xf3]),
+        ]);
+        let m = parser().parse_set(&set).unwrap().unwrap();
+        let ev = parser().to_event_at(m, OBSERVED).unwrap();
+        for (key, want) in [
+            ("sensor_hfov_deg", "144.57"),
+            ("sensor_vfov_deg", "152.64"),
+            ("sensor_rel_azimuth_deg", "160.719"),
+            ("sensor_rel_elevation_deg", "-168.792"),
+            ("sensor_rel_roll_deg", "176.865"),
+            ("slant_range_m", "68591.0"),
+            ("target_width_m", "722.8"),
+            ("frame_center_lat", "-10.542389"),
+            ("frame_center_lon", "29.157890"),
+            ("frame_center_alt_m", "3216.0"),
+        ] {
+            assert_eq!(attr(&ev, key), Some(want), "{key}");
+        }
+    }
+
+    #[test]
+    fn sensor_error_indicator_and_wrong_length_are_absent() {
+        let lat = ((LAT * (i32::MAX as f64) / 90.0) as i32).to_be_bytes();
+        let set = build_set(&[
+            tlv(13, &lat),
+            tlv(14, &lat),
+            tlv(16, &[0xcd]),
+            tlv(23, &i32::MIN.to_be_bytes()),
+        ]);
+        let m = parser().parse_set(&set).unwrap().unwrap();
+        assert_eq!(m.sensor, [None; SENSOR_TAGS.len()]);
     }
 
     #[test]

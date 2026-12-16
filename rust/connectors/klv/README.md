@@ -28,6 +28,11 @@ Decoded tags:
 | 10 | Platform Designation |
 | 13, 14 | Sensor Latitude, Longitude |
 | 15 | Sensor True Altitude |
+| 16, 17 | Sensor Horizontal, Vertical Field of View |
+| 18, 19, 20 | Sensor Relative Azimuth, Elevation, Roll |
+| 21 | Slant Range |
+| 22 | Target Width |
+| 23, 24, 25 | Frame Center Latitude, Longitude, Elevation |
 | 65 | UAS LS Version Number |
 
 Every other tag is skipped and stays in the payload.
@@ -75,6 +80,13 @@ Also sent as attributes:
 | `tail_number` | tag 4 |
 | `mission_id` | tag 3 |
 | `uas_ls_version` | tag 65 |
+| `sensor_hfov_deg`, `sensor_vfov_deg` | tags 16, 17: degrees, two decimals, 0 to 180 |
+| `sensor_rel_azimuth_deg`, `sensor_rel_roll_deg` | tags 18, 20: degrees from the platform's axes, three decimals, 0 to 360 |
+| `sensor_rel_elevation_deg` | tag 19: degrees from the platform's axes, three decimals, -180 to 180 |
+| `slant_range_m` | tag 21: metres from the sensor to the frame centre, one decimal |
+| `target_width_m` | tag 22: metres across the frame at its centre, one decimal |
+| `frame_center_lat`, `frame_center_lon` | tags 23, 24: degrees, six decimals |
+| `frame_center_alt_m` | tag 25: metres, one decimal |
 
 Text tags are trimmed; an empty one is absent.
 
@@ -90,8 +102,8 @@ none of its own, and with it unset none is emitted.
 ## Behaviour
 
 - Sets are independent; nothing is correlated across frames.
-- The ST 0601 error indicators (`i32::MIN` for latitude and longitude,
-  `i16::MIN` for pitch and roll) decode as absent. A value of the wrong length
+- The ST 0601 error indicators (`i32::MIN` for a latitude, a longitude and
+  the sensor relative elevation, `i16::MIN` for pitch and roll) decode as absent. A value of the wrong length
   for its tag is also absent.
 - The frame is rejected when the Universal Label is wrong, a BER length is in
   indefinite form or wider than 4 bytes, a length runs past the set, or the
@@ -100,7 +112,9 @@ none of its own, and with it unset none is emitted.
 ## Limits
 
 - Of the roughly 100 ST 0601 tags, only those above are decoded. Platform
-  speeds, sensor pointing, frame centre and target data are payload only.
+  speeds, the frame corners and target data are payload only.
+- The sensor's pointing is relative to the platform. No absolute bearing or
+  ground footprint is computed.
 - Only the ST 0601 UAS Local Set is accepted. Other MISB local sets, and
   several sets in one frame, are not decoded.
 
