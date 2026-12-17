@@ -68,9 +68,9 @@ or one site's CAT010 and CAT062 track 7, apart.
 | `hostility` | | `default_hostility` | same | same | same |
 | `alt_id`, `alt_id_standard` | | see identity | | | |
 
-`squawk` and `environment` are attributes only where the entity type declares
-them (`squawk` on `mim:aircraft`, `environment` on `mim:object`); otherwise
-they go to metadata. The accuracy attributes are the root sum square of the
+The vendored ontology declares `squawk` on `mim:aircraft` and `environment`
+on `mim:object`; on another type Core keeps them as metadata. The accuracy
+attributes are the root sum square of the
 per-axis sigmas. A sum of zero means the sender left the field blank, and no
 attribute is emitted. `position_accuracy_v_m` needs an altitude on the event.
 
@@ -85,7 +85,10 @@ Location is WGS-84, with the altitude in metres:
 
 An event without an absolute position carries no location, see Behaviour.
 
-| Metadata | Content |
+Also sent as attributes. Core governs the ones the site's ontology declares
+and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
+
+| Attribute | Content |
 |---|---|
 | `source_uid` | see identity |
 | `asterix_category` | 10, 21, 48 or 62 |
@@ -117,11 +120,13 @@ site, else none.
 | `detection_range_m` | m | I034/100 end range, north marker only |
 | `hostility` | | `default_hostility` |
 
-These go to metadata instead when the configured entity type does not declare
-them. On a jamming strobe, I034/100 is the jammed sector, not coverage, so it
-stays in metadata.
+Core keeps these as metadata when the configured entity type does not declare
+them. On a jamming strobe, I034/100 is the jammed sector, not coverage, so
+only the `window_*` attributes below carry it.
 
-| Metadata | Content |
+Also sent as attributes:
+
+| Attribute | Content |
 |---|---|
 | `asterix_category` | 34 |
 | `message_type` | `north-marker`, `jamming-strobe`, `ssr-jamming-strobe`, `mode-s-jamming-strobe` |
@@ -160,7 +165,7 @@ ajar-asterix ./asterix.toml --profile   # print the profile to register, then ex
   range. A return steeper than vertical lands on the site. CAT010 polar ranges
   are ground ranges and need no correction; CAT010 Cartesian offsets are x east,
   y north. Without `[sensor]`, these records carry no location and the
-  measurement rides in metadata.
+  measurement is sent as attributes.
 - **No position, no event.** A target record without an absolute or
   sensor-relative position is not published. A CAT010 record is a track only
   when I010/000 is 1 (target report).

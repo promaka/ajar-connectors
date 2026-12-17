@@ -59,7 +59,7 @@ alt_field = "altitude_m"
 heading = "heading"
 speed = "speed"
 
-# Record field = metadata key; native identifiers go here.
+# Record field = attribute key, for a field also mapped above or a native id.
 [mapping.metadata]
 sensor_id = "sensor_id"
 

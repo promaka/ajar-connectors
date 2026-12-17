@@ -211,9 +211,7 @@ pub(super) fn decode(items: &[(Item, &[u8])]) -> AsterixTarget {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::asterix::testutil::{
-        attr, block, cat062_record, fspec, meta, parser, u16b, OBSERVED,
-    };
+    use crate::asterix::testutil::{attr, block, cat062_record, fspec, parser, u16b, OBSERVED};
 
     #[test]
     fn decodes_position_velocity_and_derived_data() {
@@ -243,8 +241,8 @@ mod tests {
             .remove(0);
         let ev = p.to_event_at(t, OBSERVED).unwrap();
         assert_eq!(ev.entity_type, "mim:aircraft");
-        assert_eq!(meta(&ev, "source_uid"), Some("icao:406201"));
-        assert_eq!(meta(&ev, "asterix_category"), Some("62"));
+        assert_eq!(attr(&ev, "source_uid"), Some("icao:406201"));
+        assert_eq!(attr(&ev, "asterix_category"), Some("62"));
         assert_eq!(attr(&ev, "speed"), Some("100.00"));
         assert_eq!(attr(&ev, "course"), Some("90.0"));
         assert_eq!(attr(&ev, "callsign"), Some("BAW123"));
@@ -292,7 +290,7 @@ mod tests {
         assert_eq!(t.velocity_sd_mps, Some((1.0, 0.0)));
         let ev = p.to_event_at(t, OBSERVED).unwrap();
         assert_eq!(attr(&ev, "position_accuracy_h_m"), Some("10.00"));
-        assert_eq!(meta(&ev, "position_sd_x_m"), Some("10.00"));
+        assert_eq!(attr(&ev, "position_sd_x_m"), Some("10.00"));
         assert_eq!(
             attr(&ev, "position_accuracy_v_m"),
             None,
@@ -320,6 +318,6 @@ mod tests {
         let t = p.parse_block(&block(62, &r)).unwrap().remove(0);
         let ev = p.to_event_at(t, OBSERVED).unwrap();
         assert_eq!(attr(&ev, "position_accuracy_h_m"), None);
-        assert_eq!(meta(&ev, "position_sd_x_m"), Some("0.00"));
+        assert_eq!(attr(&ev, "position_sd_x_m"), Some("0.00"));
     }
 }

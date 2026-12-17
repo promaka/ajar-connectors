@@ -52,7 +52,7 @@ H = "Hostile"
 N = "Neutral"
 U = "Unknown"
 
-# Record field or JSON pointer = metadata key; native identifiers go here.
+# Record field or JSON pointer = attribute key, for a native id.
 [mapping.metadata]
 "/id" = "source_uid"
 "/name" = "track_name"

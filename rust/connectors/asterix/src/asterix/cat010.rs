@@ -173,7 +173,7 @@ fn vehicle_fleet(code: u8) -> Option<&'static str> {
 mod tests {
     use super::*;
     use crate::asterix::testutil::{
-        attr, block, cat010_record, fspec, meta, parser, u16b, OBSERVED, SITE,
+        attr, block, cat010_record, fspec, parser, u16b, OBSERVED, SITE,
     };
     use ajar_connector_common::FrameParser;
     use std::collections::HashMap;
@@ -210,10 +210,10 @@ mod tests {
         assert_eq!(t.position_sd_m, Some((2.0, 3.0)));
         let ev = p.to_event_at(t, OBSERVED).unwrap();
         assert_eq!(ev.entity_type, "mim:object", "nothing identifies the plot");
-        assert_eq!(meta(&ev, "source_uid"), Some("asterix:10:25:10:77"));
-        assert_eq!(meta(&ev, "asterix_category"), Some("10"));
-        assert_eq!(meta(&ev, "position_sd_x_m"), Some("2.00"));
-        assert_eq!(meta(&ev, "position_sd_y_m"), Some("3.00"));
+        assert_eq!(attr(&ev, "source_uid"), Some("asterix:10:25:10:77"));
+        assert_eq!(attr(&ev, "asterix_category"), Some("10"));
+        assert_eq!(attr(&ev, "position_sd_x_m"), Some("2.00"));
+        assert_eq!(attr(&ev, "position_sd_y_m"), Some("3.00"));
         assert_eq!(attr(&ev, "position_accuracy_h_m"), Some("3.61"), "DRMS");
         assert_eq!(attr(&ev, "alt_id"), Some("10:25:10:77"));
         assert_eq!(attr(&ev, "alt_id_standard"), Some("ASTERIX"));
@@ -244,7 +244,7 @@ mod tests {
         let ev = p.to_event_at(t, OBSERVED).unwrap();
         assert_eq!(ev.entity_type, "mim:land-vehicle");
         assert_eq!(attr(&ev, "environment"), None);
-        assert_eq!(meta(&ev, "vehicle_fleet"), Some("fire"));
+        assert_eq!(attr(&ev, "vehicle_fleet"), Some("fire"));
     }
 
     #[test]
@@ -257,13 +257,13 @@ mod tests {
         let t = p.parse_block(&block(10, &r)).unwrap().remove(0);
         let ev = p.to_event_at(t, OBSERVED).unwrap();
         assert_eq!(ev.entity_type, "mim:aircraft");
-        assert_eq!(meta(&ev, "source_uid"), Some("icao:4CA2D6"));
+        assert_eq!(attr(&ev, "source_uid"), Some("icao:4CA2D6"));
         assert_eq!(attr(&ev, "alt_id"), Some("4CA2D6"));
         assert_eq!(attr(&ev, "alt_id_standard"), Some("ICAO24"));
     }
 
     #[test]
-    fn typed_class_keeps_domain_in_metadata() {
+    fn typed_class_carries_the_domain() {
         for ty in ["mim:vessel", "mim:surface-vessel", "mim:subsurface-vessel"] {
             let map = entity_map(&[("cat010", ty), ("cat010_domain", "SURFACE")]);
             let p = parser().with_entity_map(&map).unwrap();
@@ -273,12 +273,7 @@ mod tests {
                 .remove(0);
             let ev = p.to_event_at(t, OBSERVED).unwrap();
             assert_eq!(ev.entity_type, ty);
-            assert_eq!(
-                attr(&ev, "environment"),
-                None,
-                "{ty}: environment is governed on mim:object alone"
-            );
-            assert_eq!(meta(&ev, "environment"), Some("SURFACE"), "{ty}");
+            assert_eq!(attr(&ev, "environment"), Some("SURFACE"), "{ty}");
         }
     }
 
@@ -350,7 +345,7 @@ mod tests {
     }
 
     #[test]
-    fn cartesian_in_metadata_without_sensor() {
+    fn cartesian_is_kept_without_sensor() {
         let p = parser();
         let t = p
             .parse_block(&block(10, &cartesian_east()))
@@ -358,8 +353,8 @@ mod tests {
             .remove(0);
         let ev = p.to_event_at(t, OBSERVED).unwrap();
         assert!(ev.location.is_none());
-        assert_eq!(meta(&ev, "x_m"), Some("1000"));
-        assert_eq!(meta(&ev, "y_m"), Some("0"));
+        assert_eq!(attr(&ev, "x_m"), Some("1000"));
+        assert_eq!(attr(&ev, "y_m"), Some("0"));
     }
 
     #[test]

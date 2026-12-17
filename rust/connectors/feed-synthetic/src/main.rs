@@ -450,13 +450,6 @@ mod fixtures {
             .map(|a| a.value.clone())
     }
 
-    pub fn meta(ev: &Event, key: &str) -> Option<String> {
-        ev.metadata
-            .iter()
-            .find(|a| a.key == key)
-            .map(|a| a.value.clone())
-    }
-
     /// A numeric attribute; panics if it is missing or not a number.
     pub fn num(ev: &Event, key: &str) -> f64 {
         attr(ev, key)

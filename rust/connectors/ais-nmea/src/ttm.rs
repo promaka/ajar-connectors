@@ -214,16 +214,16 @@ pub fn to_event(
         .new_id()
         .now()
         .payload(t.raw)
-        .metadata("source_uid", format!("arpa-{}", t.number))
-        .metadata("target_number", t.number.clone())
-        .metadata("range_m", format!("{:.0}", t.range_m))
+        .attribute("source_uid", format!("arpa-{}", t.number))
+        .attribute("target_number", t.number.clone())
+        .attribute("range_m", format!("{:.0}", t.range_m))
         .attribute("environment", "SURFACE");
 
     if let Some((lat, lon)) = t.position {
         b = b.location(lat, lon, 0.0);
     }
     if let Some(brg) = t.bearing_deg {
-        b = b.metadata("bearing_deg", format!("{brg:.1}"));
+        b = b.attribute("bearing_deg", format!("{brg:.1}"));
     }
     if let Some(v) = t.speed_mps {
         b = b.attribute("speed", format!("{v:.2}"));
@@ -235,10 +235,10 @@ pub fn to_event(
         b = b.attribute("callsign", n.clone());
     }
     if let Some(cpa) = t.cpa_m {
-        b = b.metadata("cpa_m", format!("{cpa:.0}"));
+        b = b.attribute("cpa_m", format!("{cpa:.0}"));
     }
     if let Some(tcpa) = t.tcpa_min {
-        b = b.metadata("tcpa_min", format!("{tcpa:.1}"));
+        b = b.attribute("tcpa_min", format!("{tcpa:.1}"));
     }
     if let Some(h) = enrichment.hostility.as_deref() {
         b = b.attribute("hostility", h);
@@ -363,16 +363,10 @@ mod tests {
                 .find(|a| a.key == k)
                 .map(|a| a.value.clone())
         };
-        let meta = |k: &str| {
-            ev.metadata
-                .iter()
-                .find(|m| m.key == k)
-                .map(|m| m.value.clone())
-        };
         assert_eq!(attr("environment").as_deref(), Some("SURFACE"));
         assert_eq!(attr("callsign").as_deref(), Some("SKJOLD"));
-        assert_eq!(meta("source_uid").as_deref(), Some("arpa-07"));
-        assert_eq!(meta("range_m").as_deref(), Some("1852"));
+        assert_eq!(attr("source_uid").as_deref(), Some("arpa-07"));
+        assert_eq!(attr("range_m").as_deref(), Some("1852"));
         assert!(ev.location.is_some());
         assert_eq!(ev.payload, sentence(TARGET).as_bytes());
     }

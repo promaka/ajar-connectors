@@ -108,17 +108,18 @@ fn event_satisfies_core_content_contract() {
 }
 
 #[test]
-fn native_identity_is_preserved_as_metadata_not_id() {
+fn native_identity_is_source_uid_not_id() {
     let ev = connector_event();
     assert_eq!(ev.entity_type, "mim:aircraft");
     assert_ne!(ev.id, "AB123");
     assert!(
-        ev.metadata
+        ev.attributes
             .iter()
             .any(|m| m.key == "source_uid" && m.value == "AB123"),
-        "tail number must be preserved as source_uid metadata"
+        "tail number must be preserved as source_uid"
     );
-    assert!(is_canonical(&ev.metadata), "metadata must be canonical");
+    assert!(ev.metadata.is_empty(), "every field is an attribute");
+    assert!(is_canonical(&ev.attributes), "attributes must be canonical");
     assert_eq!(ev.payload.as_slice(), sample().as_slice());
     let loc = ev
         .location

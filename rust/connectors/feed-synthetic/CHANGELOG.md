@@ -9,6 +9,13 @@ CONTRIBUTING.md, "Releases").
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
+### Changed
+
+- Built with the connectors that send every field as an attribute and none
+  as metadata. The feeds it writes are unchanged.
+
 ## [0.6.7] - 2026-11-02
 
 ### Changed

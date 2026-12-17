@@ -56,9 +56,12 @@ pub(crate) struct Metrics {
     pub spool_dropped_segments: Arc<AtomicU64>,
     /// Spool appends that failed (disk full, permissions): the event is lost.
     pub spool_failed: Arc<AtomicU64>,
-    /// Events carrying an attribute their entity type does not govern.
-    pub ungoverned: Arc<AtomicU64>,
 }
+
+/// The most fields on one event, and bytes in one value, that Core accepts
+/// both at a site and when the site relays the event.
+const MAX_FIELDS: usize = 64;
+const MAX_VALUE_BYTES: usize = 4096;
 
 /// How long one publish may stall before the event is shed or spooled. Shedding
 /// the freshest update is recoverable, since the next report supersedes it;
@@ -80,7 +83,7 @@ pub async fn run(
     if let Some(m) = &marking {
         tracing::info!(tags = %m, "every event carries the configured marking");
     }
-    let mut reported = BTreeSet::new();
+    let mut unknown_types = BTreeSet::new();
 
     tracing::info!(
         source = %cfg.source_id,
@@ -150,7 +153,24 @@ pub async fn run(
             if let Some(m) = &marking {
                 m.apply(&mut event);
             }
-            report_ungoverned(&event, &metrics, &mut reported);
+            if let Some(reason) = over_limit(&event) {
+                metrics.rejected.fetch_add(1, Ordering::Relaxed);
+                tracing::warn!(
+                    entity_type = %event.entity_type,
+                    reason,
+                    "dropping an event Core would refuse"
+                );
+                continue;
+            }
+            if !ontology::knows_type(&event.entity_type)
+                && unknown_types.insert(event.entity_type.clone())
+            {
+                tracing::warn!(
+                    entity_type = %event.entity_type,
+                    ontology = ontology::version(),
+                    "entity type is not in the ontology; Core will refuse these events"
+                );
+            }
             let canonical = ajar_connector::canonical_bytes(&event);
             let sealed = Bytes::from(ajar_connector::seal(&canonical, &key));
             publish_or_spool(
@@ -180,34 +200,18 @@ pub async fn run(
     Ok(())
 }
 
-/// Count, and log once per entity type and attribute, what Core will not
-/// govern, since nothing fails at this end.
-fn report_ungoverned(event: &Event, metrics: &Metrics, reported: &mut BTreeSet<(String, String)>) {
-    if !ontology::knows_type(&event.entity_type) {
-        metrics.ungoverned.fetch_add(1, Ordering::Relaxed);
-        if reported.insert((event.entity_type.clone(), String::new())) {
-            tracing::warn!(
-                entity_type = %event.entity_type,
-                ontology = ontology::version(),
-                "entity type is not in the ontology; Core will reject these events on every site"
-            );
-        }
-        return;
+/// Why Core would refuse `event`, at a site or when the site relays it.
+fn over_limit(event: &Event) -> Option<String> {
+    let fields = event.attributes.len() + event.metadata.len();
+    if fields > MAX_FIELDS {
+        return Some(format!("{fields} fields, over the limit of {MAX_FIELDS}"));
     }
-    let lost = ontology::ungoverned(event);
-    if !lost.is_empty() {
-        metrics.ungoverned.fetch_add(1, Ordering::Relaxed);
-    }
-    for name in lost {
-        if reported.insert((event.entity_type.clone(), name.clone())) {
-            tracing::warn!(
-                entity_type = %event.entity_type,
-                attribute = %name,
-                ontology = ontology::version(),
-                "attribute is not governed on this entity type; Core will quarantine it or, on a strict site, reject the event: put it in metadata"
-            );
-        }
-    }
+    event
+        .attributes
+        .iter()
+        .chain(&event.metadata)
+        .find(|a| a.value.len() > MAX_VALUE_BYTES)
+        .map(|a| format!("{} is over {MAX_VALUE_BYTES} bytes", a.key))
 }
 
 /// Publish one sealed event; spool it when the publish fails or stalls and a
@@ -408,5 +412,25 @@ mod tests {
             headers.get("Nats-Msg-Id").map(|v| v.as_str()),
             Some("0198b1c0-aaaa-bbbb-cccc-121212121212")
         );
+    }
+
+    #[test]
+    fn an_event_over_cores_limits_is_named() {
+        let event = |fields: usize, value: &str| {
+            let mut b = ajar_connector::EventBuilder::new("s", "mim:object")
+                .new_id()
+                .now();
+            for i in 0..fields {
+                b = b.attribute(format!("k{i:02}"), value);
+            }
+            b.build().unwrap()
+        };
+        assert_eq!(super::over_limit(&event(super::MAX_FIELDS, "v")), None);
+        let reason = super::over_limit(&event(super::MAX_FIELDS + 1, "v"));
+        assert!(reason.is_some_and(|r| r.contains("65 fields")));
+        let long = "x".repeat(super::MAX_VALUE_BYTES);
+        assert_eq!(super::over_limit(&event(1, &long)), None);
+        let reason = super::over_limit(&event(1, &format!("{long}x")));
+        assert!(reason.is_some_and(|r| r.contains("k00")));
     }
 }

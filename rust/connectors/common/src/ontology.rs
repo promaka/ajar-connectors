@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Check a connector's mapping against the vendored ontology at boot, and route
-//! values per event. Core does not inherit attributes: it looks a name up on the
-//! event's own entity type, so every check here reads that type's list alone.
-//! A mapping fault would only show as quarantined fields or rejected events.
+//! Check a connector's mapping against the vendored ontology at boot. Core
+//! sorts attributes itself, so only what it would refuse or could not govern
+//! is checked: an entity type it does not declare, and a configured value
+//! outside a closed vocabulary. Core does not inherit attributes, so a
+//! vocabulary is read from the event's own entity type.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-use ajar_connector::{Event, EventBuilder};
 use serde::Deserialize;
 
 const ONTOLOGY_JSON: &str = include_str!("../../../../vendor/contract/ontology.json");
@@ -21,7 +21,6 @@ struct Ontology {
 #[derive(Debug, Deserialize)]
 struct TypeDef {
     id: String,
-    parent: Option<String>,
     #[serde(default)]
     attributes: Vec<AttrDef>,
 }
@@ -41,7 +40,6 @@ struct AttrDef {
 pub struct Declared {
     /// A `mim:` type; an `x:` vendor type is the operator's and passes.
     pub entity_type: String,
-    pub attributes: Vec<String>,
     /// Attribute values fixed at config time. One attribute may appear with
     /// several values, and each is checked.
     pub fixed_values: Vec<(String, String)>,
@@ -52,12 +50,6 @@ pub enum Fault {
     UnknownEntityType {
         name: String,
         closest: Option<String>,
-    },
-    UnknownAttribute {
-        name: String,
-        closest: Option<String>,
-        /// The nearest ancestor that declares it.
-        governed_on: Option<String>,
     },
     NotInVocabulary {
         attribute: String,
@@ -76,26 +68,6 @@ impl std::fmt::Display for Fault {
                 }
                 Ok(())
             }
-            Fault::UnknownAttribute {
-                name,
-                closest,
-                governed_on,
-            } => {
-                write!(f, "attribute {name:?} is not governed on this entity type")?;
-                if let Some(c) = closest {
-                    write!(f, " (did you mean {c:?}?)")?;
-                }
-                if let Some(anc) = governed_on {
-                    write!(
-                        f,
-                        "; it is governed on {anc:?}, but attributes are not inherited, so Core \
-                         would not govern it here"
-                    )?;
-                } else {
-                    write!(f, "; Core would not govern it")?;
-                }
-                write!(f, ". Put it in metadata instead, which is always kept")
-            }
             Fault::NotInVocabulary {
                 attribute,
                 value,
@@ -109,33 +81,14 @@ impl std::fmt::Display for Fault {
     }
 }
 
-/// The nearest ancestor of `from` that declares `attribute`. The parent chain
-/// is read only to name it in a fault.
-fn nearest_ancestor_governing(
-    by_id: &BTreeMap<&str, &TypeDef>,
-    from: &TypeDef,
-    attribute: &str,
-) -> Option<String> {
-    let mut cur = from.parent.as_deref();
-    while let Some(id) = cur {
-        let t = by_id.get(id)?;
-        if t.attributes.iter().any(|a| a.name == attribute) {
-            return Some(t.id.clone());
-        }
-        cur = t.parent.as_deref();
-    }
-    None
-}
-
 fn load() -> Ontology {
     serde_json::from_str(ONTOLOGY_JSON).expect("vendored ontology is valid JSON")
 }
 
-/// The ontology parsed once into a per-type attribute index, for the per-event
-/// helpers.
+/// The ontology's version and type names, parsed once for the per-event check.
 struct Index {
     version: String,
-    attrs: BTreeMap<String, BTreeSet<String>>,
+    types: BTreeSet<String>,
 }
 
 fn index() -> &'static Index {
@@ -144,11 +97,7 @@ fn index() -> &'static Index {
         let ont = load();
         Index {
             version: ont.version,
-            attrs: ont
-                .types
-                .into_iter()
-                .map(|t| (t.id, t.attributes.into_iter().map(|a| a.name).collect()))
-                .collect(),
+            types: ont.types.into_iter().map(|t| t.id).collect(),
         }
     })
 }
@@ -159,48 +108,10 @@ pub fn operator_namespace(entity_type: &str) -> bool {
     !entity_type.starts_with("mim:")
 }
 
-/// Whether the ontology declares `attribute` on `entity_type` itself. An
-/// operator-namespace type allows anything.
-pub fn governs(entity_type: &str, attribute: &str) -> bool {
-    operator_namespace(entity_type)
-        || index()
-            .attrs
-            .get(entity_type)
-            .is_some_and(|set| set.contains(attribute))
-}
-
 /// Whether the ontology declares `entity_type`. An operator-namespace type
 /// counts as known.
 pub fn knows_type(entity_type: &str) -> bool {
-    operator_namespace(entity_type) || index().attrs.contains_key(entity_type)
-}
-
-/// The attributes on a built event that its own entity type does not declare:
-/// quarantined on a graceful site, rejected on a strict one. For an unknown
-/// entity type this is every attribute; see [`knows_type`].
-pub fn ungoverned(event: &Event) -> Vec<String> {
-    event
-        .attributes
-        .iter()
-        .filter(|a| !governs(&event.entity_type, &a.key))
-        .map(|a| a.key.clone())
-        .collect()
-}
-
-/// Route a value to an attribute when the event's own type declares the name,
-/// to metadata otherwise: Core's demotion, done visibly at the producer.
-pub trait GovernedAttribute {
-    fn governed(self, entity_type: &str, key: &str, value: impl Into<String>) -> Self;
-}
-
-impl GovernedAttribute for EventBuilder {
-    fn governed(self, entity_type: &str, key: &str, value: impl Into<String>) -> Self {
-        if governs(entity_type, key) {
-            self.attribute(key, value)
-        } else {
-            self.metadata(key, value)
-        }
-    }
+    operator_namespace(entity_type) || index().types.contains(entity_type)
 }
 
 pub fn version() -> &'static str {
@@ -233,7 +144,7 @@ pub fn check(declared: &Declared) -> Vec<Fault> {
             name: declared.entity_type.clone(),
             closest: closest(&declared.entity_type, all.iter()),
         });
-        // Every attribute would be unknown too, burying the real fault.
+        // Without the type there is no vocabulary to read.
         return faults;
     };
 
@@ -242,16 +153,6 @@ pub fn check(declared: &Declared) -> Vec<Fault> {
         .iter()
         .map(|a| (a.name.as_str(), a))
         .collect();
-
-    for name in &declared.attributes {
-        if !allowed.contains_key(name.as_str()) {
-            faults.push(Fault::UnknownAttribute {
-                name: name.clone(),
-                closest: closest(name, allowed.keys()),
-                governed_on: nearest_ancestor_governing(&by_id, def, name),
-            });
-        }
-    }
 
     for (name, value) in &declared.fixed_values {
         if let Some(def) = allowed.get(name.as_str()) {
@@ -284,8 +185,8 @@ pub fn enforce(declared: &Declared) -> anyhow::Result<()> {
         tracing::error!(fault = %f, "mapping fault");
     }
     anyhow::bail!(
-        "{} mapping fault(s) against ontology {}: Core would reject these events or \
-         quarantine the fields, so the connector is refusing to start",
+        "{} mapping fault(s) against ontology {}: Core would refuse these events or \
+         not govern the values, so the connector is refusing to start",
         faults.len(),
         version()
     )
@@ -305,40 +206,19 @@ pub fn unit_of(attribute: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    fn d(ty: &str, attrs: &[&str]) -> Declared {
+    fn d(ty: &str, fixed: &[(&str, &str)]) -> Declared {
         Declared {
             entity_type: ty.to_string(),
-            attributes: attrs.iter().map(|s| s.to_string()).collect(),
-            fixed_values: Vec::new(),
+            fixed_values: fixed
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
         }
     }
 
     #[test]
-    fn a_correct_mapping_passes() {
-        assert!(check(&d("mim:aircraft", &["speed", "hostility", "callsign"])).is_empty());
-    }
-
-    #[test]
-    fn attributes_are_not_inherited() {
-        assert!(check(&d("mim:aircraft", &["hostility", "speed"])).is_empty());
-        assert!(check(&d("mim:equipment", &["speed"])).is_empty());
-        let f = check(&d("mim:sensor", &["speed"]));
-        assert!(matches!(f.as_slice(), [Fault::UnknownAttribute { name, .. }] if name == "speed"));
-        assert!(check(&d("mim:object", &["environment"])).is_empty());
-        let f = check(&d("mim:vessel", &["environment"]));
-        assert!(
-            matches!(f.as_slice(), [Fault::UnknownAttribute { name, .. }] if name == "environment"),
-            "{f:?}"
-        );
-        let msg = f[0].to_string();
-        assert!(msg.contains("mim:object"), "{msg}");
-        assert!(msg.contains("not inherited"), "{msg}");
-        assert!(msg.contains("metadata"), "{msg}");
-        let msg = check(&d("mim:sensor", &["speed"]))[0].to_string();
-        assert!(msg.contains("mim:equipment"), "{msg}");
-        let msg = check(&d("mim:aircraft", &["not_a_thing"]))[0].to_string();
-        assert!(!msg.contains("it is governed on"), "{msg}");
-        assert!(msg.contains("Core would not govern it"), "{msg}");
+    fn a_known_type_and_value_pass() {
+        assert!(check(&d("mim:aircraft", &[("hostility", "Friend")])).is_empty());
     }
 
     #[test]
@@ -347,6 +227,9 @@ mod tests {
         assert!(
             matches!(f.as_slice(), [Fault::UnknownEntityType { name, .. }] if name == "mim:banana")
         );
+        assert!(!knows_type("mim:banana"));
+        assert!(knows_type("mim:aircraft"));
+        assert!(knows_type("x:acme:radar-hit"));
     }
 
     #[test]
@@ -361,20 +244,8 @@ mod tests {
     }
 
     #[test]
-    fn undeclared_attribute_points_at_metadata() {
-        let f = check(&d("mim:aircraft", &["speed_kn"]));
-        assert!(
-            matches!(f.as_slice(), [Fault::UnknownAttribute { name, .. }] if name == "speed_kn")
-        );
-        assert!(f[0].to_string().contains("metadata"));
-    }
-
-    #[test]
     fn lowercase_hostility_is_a_vocabulary_fault() {
-        let mut decl = d("mim:aircraft", &["hostility"]);
-        decl.fixed_values
-            .push(("hostility".into(), "friendly".into()));
-        let f = check(&decl);
+        let f = check(&d("mim:aircraft", &[("hostility", "friendly")]));
         match f.as_slice() {
             [Fault::NotInVocabulary { value, allowed, .. }] => {
                 assert_eq!(value, "friendly");
@@ -385,52 +256,30 @@ mod tests {
     }
 
     #[test]
-    fn governed_routes_by_the_events_own_type() {
-        assert!(governs("mim:aircraft", "squawk"));
-        assert!(!governs("mim:object", "squawk"));
-        assert!(governs("mim:object", "environment"));
-        assert!(!governs("mim:vessel", "environment"));
-        assert!(governs("x:acme:radar-hit", "anything"));
-        assert!(!governs("mim:banana", "speed"));
-
-        let ev = EventBuilder::new("s", "mim:vessel")
-            .new_id()
-            .now()
-            .governed("mim:vessel", "speed", "8.0")
-            .governed("mim:vessel", "environment", "SURFACE")
-            .governed("mim:vessel", "squawk", "1234")
-            .build()
-            .unwrap();
-        let attrs: Vec<&str> = ev.attributes.iter().map(|a| a.key.as_str()).collect();
-        let meta: Vec<&str> = ev.metadata.iter().map(|a| a.key.as_str()).collect();
-        assert_eq!(attrs, ["speed"]);
-        assert_eq!(meta, ["environment", "squawk"]);
-        assert!(ungoverned(&ev).is_empty());
-
-        let raw = EventBuilder::new("s", "mim:sensor")
-            .new_id()
-            .now()
-            .attribute("speed", "1")
-            .attribute("hostility", "Unknown")
-            .build()
-            .unwrap();
-        assert_eq!(ungoverned(&raw), ["speed"]);
-        assert!(version().starts_with("mim-5.3-conformant-"));
+    fn a_value_for_an_attribute_the_type_does_not_declare_passes() {
+        assert!(
+            check(&d("mim:vessel", &[("environment", "nonsense")])).is_empty(),
+            "Core moves an undeclared attribute to metadata unchecked"
+        );
     }
 
     #[test]
     fn vendor_namespace_is_not_checked() {
-        assert!(check(&d("x:acme:radar-hit", &[])).is_empty());
+        assert!(check(&d("x:acme:radar-hit", &[("hostility", "friendly")])).is_empty());
     }
 
     #[test]
     fn every_fault_is_reported_at_once() {
-        let f = check(&d("mim:aircraft", &["speed_kn", "nonsense"]));
+        let f = check(&d(
+            "mim:aircraft",
+            &[("hostility", "friendly"), ("hostility", "foe")],
+        ));
         assert_eq!(f.len(), 2, "one restart should show every fault");
     }
 
     #[test]
     fn declared_unit_is_available() {
         assert_eq!(unit_of("speed").as_deref(), Some("m/s"));
+        assert!(version().starts_with("mim-5.3-conformant-"));
     }
 }

@@ -75,12 +75,13 @@ fn icao_address_is_source_uid_not_id() {
     let native = "icao:406201";
     assert_ne!(ev.id, native);
     assert!(
-        ev.metadata
+        ev.attributes
             .iter()
             .any(|m| m.key == "source_uid" && m.value == native),
-        "ICAO address must be preserved as source_uid metadata"
+        "ICAO address must be preserved as source_uid"
     );
-    assert!(is_canonical(&ev.metadata), "metadata must be canonical");
+    assert!(ev.metadata.is_empty(), "every field is an attribute");
+    assert!(is_canonical(&ev.attributes), "attributes must be canonical");
     assert_eq!(
         ev.payload.as_slice(),
         &cat062_block()[3..],

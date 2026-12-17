@@ -53,19 +53,19 @@ fn event_satisfies_core_content_contract() {
 }
 
 #[test]
-fn native_mmsi_is_preserved_as_metadata_not_id() {
+fn native_mmsi_is_source_uid_not_id() {
     let ev = connector_event();
     assert_eq!(ev.entity_type, "mim:vessel");
     assert_ne!(ev.id, "mmsi:227006760");
     assert_ne!(ev.id, "227006760");
     assert!(
-        ev.metadata
+        ev.attributes
             .iter()
             .any(|m| m.key == "mmsi" && m.value == "227006760"),
-        "MMSI must be preserved as metadata"
+        "MMSI must be the nine-digit attribute"
     );
-    assert!(!ev.attributes.iter().any(|a| a.key == "mmsi"));
-    assert!(is_canonical(&ev.metadata), "metadata must be canonical");
+    assert!(ev.metadata.is_empty(), "every field is an attribute");
+    assert!(is_canonical(&ev.attributes), "attributes must be canonical");
     let loc = ev.location.as_ref().expect("located vessel has a location");
     assert!((loc.latitude - 49.475577).abs() < 1e-5);
 }

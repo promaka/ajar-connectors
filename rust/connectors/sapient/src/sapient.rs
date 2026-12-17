@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ajar_connector::{BuildError, Event, EventBuilder};
-use ajar_connector_common::{Enrichment, FrameParser, GovernedAttribute, ParseError};
+use ajar_connector_common::{Enrichment, FrameParser, ParseError};
 use ajar_sapient_wire::v2::sapient_message::Content;
 use ajar_sapient_wire::v2::{self, detection_report, registration, status_report};
 
@@ -250,8 +250,8 @@ impl SapientParser {
             .allow_unnamespaced_entity_type()
             .new_id()
             .payload(raw.to_vec())
-            .metadata("node_id", node_id)
-            .metadata("sapient_version", ajar_sapient_wire::ICD_VERSION_V2);
+            .attribute("node_id", node_id)
+            .attribute("sapient_version", ajar_sapient_wire::ICD_VERSION_V2);
         b = match observed {
             Some(ts) => b.timestamp(ts),
             None => b.now(),
@@ -282,13 +282,13 @@ impl SapientParser {
         let mut b = self.builder(entity_type, node_id, observed, raw);
         // The object's identifier keeps it its own track across reports.
         let object_id = r.object_id.clone().unwrap_or_default();
-        b = b.metadata("source_uid", format!("{node_id}:{object_id}"));
-        b = b.metadata("object_id", object_id);
+        b = b.attribute("source_uid", format!("{node_id}:{object_id}"));
+        b = b.attribute("object_id", object_id);
         if let Some(id) = &r.report_id {
-            b = b.metadata("report_id", id);
+            b = b.attribute("report_id", id);
         }
         if let Some(id) = &r.task_id {
-            b = b.metadata("task_id", id);
+            b = b.attribute("task_id", id);
         }
         if let Some(c) = r.detection_confidence {
             if (0.0..=1.0).contains(&c) {
@@ -298,10 +298,10 @@ impl SapientParser {
 
         match &r.location_oneof {
             Some(detection_report::LocationOneof::Location(loc)) => {
-                b = self.place(b, entity_type, loc, "location");
+                b = self.place(b, loc, "location");
             }
             Some(detection_report::LocationOneof::RangeBearing(rb)) => {
-                b = self.place_relative(b, entity_type, node.location, rb);
+                b = self.place_relative(b, node.location, rb);
             }
             None => {}
         }
@@ -316,98 +316,87 @@ impl SapientParser {
                 let (e, n) = (e * scale, n * scale);
                 let speed = (e * e + n * n).sqrt();
                 let course = (e.atan2(n).to_degrees() + 360.0) % 360.0;
-                b = b.governed(entity_type, "speed", fixed(speed, 2));
-                b = b.governed(entity_type, "course", fixed(course, 1));
+                b = b.attribute("speed", fixed(speed, 2));
+                b = b.attribute("course", fixed(course, 1));
             }
             if let Some(up) = v.up_rate {
-                b = b.governed(entity_type, "vertical_rate", fixed(up * scale, 2));
+                b = b.attribute("vertical_rate", fixed(up * scale, 2));
             }
             if node.velocity_kph {
-                b = b.metadata("velocity_units", "km/h");
+                b = b.attribute("velocity_units", "km/h");
             }
         }
 
         if let Some((class, confidence)) = top {
-            b = b.governed(entity_type, "sapient_classification", class);
-            b = b.governed(entity_type, "object_class", class);
+            b = b.attribute("sapient_classification", class);
+            b = b.attribute("object_class", class);
             if let Some(c) = confidence {
-                b = b.governed(
-                    entity_type,
-                    "sapient_classification_confidence",
-                    fixed(f64::from(c), 3),
-                );
+                b = b.attribute("sapient_classification_confidence", fixed(f64::from(c), 3));
             }
         }
         for (i, c) in r.classification.iter().enumerate().skip(1) {
             if let Some(t) = &c.r#type {
-                b = b.metadata(format!("classification_{i}"), t);
+                b = b.attribute(format!("classification_{i}"), t);
             }
         }
         if let Some(behaviour) = r.behaviour.iter().find_map(|x| x.r#type.as_deref()) {
-            b = b.governed(entity_type, "sapient_behaviour", behaviour);
+            b = b.attribute("sapient_behaviour", behaviour);
         }
         if let Some(state) = &r.state {
-            b = b.governed(entity_type, "sapient_state", state);
+            b = b.attribute("sapient_state", state);
         }
         if let Some(id) = &r.id {
-            b = b.metadata("native_id", id);
+            b = b.attribute("native_id", id);
         }
         if let Some(colour) = &r.colour {
-            b = b.metadata("colour", colour);
+            b = b.attribute("colour", colour);
         }
         for info in r.track_info.iter().chain(r.object_info.iter()) {
             if let (Some(t), Some(v)) = (&info.r#type, &info.value) {
-                b = b.metadata(format!("info_{}", key_safe(t)), v);
+                b = b.attribute(format!("info_{}", key_safe(t)), v);
             }
         }
         for (i, s) in r.signal.iter().enumerate() {
             if let Some(f) = s.centre_frequency {
-                b = b.metadata(
+                b = b.attribute(
                     format!("signal_{i}_centre_frequency"),
                     fixed(f64::from(f), 1),
                 );
             }
             if let Some(a) = s.amplitude {
-                b = b.metadata(format!("signal_{i}_amplitude"), fixed(f64::from(a), 1));
+                b = b.attribute(format!("signal_{i}_amplitude"), fixed(f64::from(a), 1));
             }
         }
         for (i, f) in r.associated_file.iter().enumerate() {
             if let Some(url) = &f.url {
-                b = b.metadata(format!("file_{i}_url"), url);
+                b = b.attribute(format!("file_{i}_url"), url);
             }
         }
         if let Some(name) = node.name {
-            b = b.metadata("node_name", name);
+            b = b.attribute("node_name", name);
         }
         b.build()
     }
 
     /// A WGS-84 position from a `Location`, when its units say it is one.
-    fn place(
-        &self,
-        b: EventBuilder,
-        entity_type: &str,
-        loc: &v2::Location,
-        prefix: &str,
-    ) -> EventBuilder {
+    fn place(&self, b: EventBuilder, loc: &v2::Location, prefix: &str) -> EventBuilder {
         match wgs84(loc) {
             Some((lat, lon, alt)) => {
                 let mut b = b.location(lat, lon, alt);
                 if loc.z.is_none() {
-                    b = b.metadata("altitude_known", "false");
+                    b = b.attribute("altitude_known", "false");
                 }
                 if let (Some(xe), Some(ye)) = (loc.x_error, loc.y_error) {
                     // Errors come in the coordinate's own units; only metres
                     // are a position accuracy the contract understands.
                     if loc.coordinate_system == Some(v2::LocationCoordinateSystem::UtmM as i32) {
-                        b = b.governed(
-                            entity_type,
+                        b = b.attribute(
                             "position_accuracy_h_m",
                             fixed((xe * xe + ye * ye).sqrt(), 1),
                         );
                     } else {
-                        b = b.metadata(format!("{prefix}_x_error"), fixed(xe, 6));
-                        b = b.metadata(format!("{prefix}_y_error"), fixed(ye, 6));
+                        b = b.attribute(format!("{prefix}_x_error"), fixed(xe, 6));
+                        b = b.attribute(format!("{prefix}_y_error"), fixed(ye, 6));
                     }
                 }
                 b
@@ -416,18 +405,18 @@ impl SapientParser {
                 // UTM or unspecified units, kept as the node sent them.
                 let mut b = b;
                 if let Some(x) = loc.x {
-                    b = b.metadata(format!("{prefix}_x"), fixed(x, 3));
+                    b = b.attribute(format!("{prefix}_x"), fixed(x, 3));
                 }
                 if let Some(y) = loc.y {
-                    b = b.metadata(format!("{prefix}_y"), fixed(y, 3));
+                    b = b.attribute(format!("{prefix}_y"), fixed(y, 3));
                 }
                 if let Some(z) = loc.z {
-                    b = b.metadata(format!("{prefix}_z"), fixed(z, 3));
+                    b = b.attribute(format!("{prefix}_z"), fixed(z, 3));
                 }
                 if let Some(zone) = &loc.utm_zone {
-                    b = b.metadata(format!("{prefix}_utm_zone"), zone);
+                    b = b.attribute(format!("{prefix}_utm_zone"), zone);
                 }
-                b.metadata(
+                b.attribute(
                     format!("{prefix}_coordinate_system"),
                     enum_name(
                         loc.coordinate_system
@@ -444,7 +433,6 @@ impl SapientParser {
     fn place_relative(
         &self,
         mut b: EventBuilder,
-        entity_type: &str,
         node_location: Option<(f64, f64, f64)>,
         rb: &v2::RangeBearing,
     ) -> EventBuilder {
@@ -463,12 +451,12 @@ impl SapientParser {
         let range = rb.range.map(|r| r * range_scale);
         if let Some(a) = azimuth {
             if a.is_finite() {
-                b = b.metadata("bearing_deg", fixed(a, 2));
+                b = b.attribute("bearing_deg", fixed(a, 2));
             }
         }
         if let Some(r) = range {
             if r.is_finite() {
-                b = b.metadata("range_m", fixed(r, 1));
+                b = b.attribute("range_m", fixed(r, 1));
             }
         }
         let true_north = rb.datum == Some(v2::RangeBearingDatum::True as i32);
@@ -481,11 +469,7 @@ impl SapientParser {
                 let alt = alt0 + r * elevation.to_radians().sin();
                 b = b.location(lat, lon, alt);
                 if let Some(re) = rb.range_error {
-                    b = b.governed(
-                        entity_type,
-                        "position_accuracy_h_m",
-                        fixed(re * range_scale, 1),
-                    );
+                    b = b.attribute("position_accuracy_h_m", fixed(re * range_scale, 1));
                 }
                 b
             }
@@ -498,7 +482,7 @@ impl SapientParser {
                 } else {
                     "range or bearing missing"
                 };
-                b.metadata("unlocated_reason", reason)
+                b.attribute("unlocated_reason", reason)
             }
         }
     }
@@ -518,12 +502,12 @@ impl SapientParser {
         let node = self.node(node_id);
         let t = self.types.sensor_status.as_str();
         let mut b = self.builder(t, node_id, observed, raw);
-        b = b.metadata("source_uid", node_id);
+        b = b.attribute("source_uid", node_id);
         if let Some(id) = &r.report_id {
-            b = b.metadata("report_id", id);
+            b = b.attribute("report_id", id);
         }
         if let Some(loc) = &r.node_location {
-            b = self.place(b, t, loc, "node");
+            b = self.place(b, loc, "node");
         }
         if let Some(system) = r
             .system
@@ -537,19 +521,19 @@ impl SapientParser {
                 status_report::System::Unspecified => None,
             };
             if let Some(name) = name {
-                b = b.governed(t, "sapient_system", name);
+                b = b.attribute("sapient_system", name);
             }
         }
         if let Some(mode) = &r.mode {
-            b = b.governed(t, "sapient_mode", mode);
+            b = b.attribute("sapient_mode", mode);
         }
         if let Some(power) = &r.power {
             if let Some(level) = power.level {
                 if (0..=100).contains(&level) {
-                    b = b.governed(t, "sapient_power_level", level.to_string());
+                    b = b.attribute("sapient_power_level", level.to_string());
                 }
             }
-            b = b.metadata(
+            b = b.attribute(
                 "power_source",
                 enum_name(
                     status_report::PowerSource::try_from(power.source)
@@ -558,7 +542,7 @@ impl SapientParser {
                     "POWERSOURCE_",
                 ),
             );
-            b = b.metadata(
+            b = b.attribute(
                 "power_status",
                 enum_name(
                     status_report::PowerStatus::try_from(power.status)
@@ -569,7 +553,7 @@ impl SapientParser {
             );
         }
         if let Some(task) = &r.active_task_id {
-            b = b.metadata("active_task_id", task);
+            b = b.attribute("active_task_id", task);
         }
         for s in &r.status {
             let kind = enum_name(
@@ -585,16 +569,16 @@ impl SapientParser {
                 "STATUS_LEVEL_",
             );
             let value = s.status_value.as_deref().unwrap_or_default();
-            b = b.metadata(
+            b = b.attribute(
                 format!("status_{}", kind.to_lowercase()),
                 format!("{level}: {value}"),
             );
         }
         if let Some(nt) = node.node_type {
-            b = b.governed(t, "sapient_node_type", nt);
+            b = b.attribute("sapient_node_type", nt);
         }
         if let Some(name) = node.name {
-            b = b.metadata("node_name", name);
+            b = b.attribute("node_name", name);
         }
         b.build()
     }
@@ -632,19 +616,19 @@ impl SapientParser {
         });
         let t = self.types.sensor_status.as_str();
         let mut b = self.builder(t, node_id, observed, raw);
-        b = b.metadata("source_uid", node_id);
-        b = b.metadata("sapient_message", "registration");
+        b = b.attribute("source_uid", node_id);
+        b = b.attribute("sapient_message", "registration");
         if let Some(nt) = &node_type {
-            b = b.governed(t, "sapient_node_type", nt);
+            b = b.attribute("sapient_node_type", nt);
         }
         if let Some(name) = &reg.name {
-            b = b.metadata("node_name", name);
+            b = b.attribute("node_name", name);
         }
         if let Some(short) = &reg.short_name {
-            b = b.metadata("node_short_name", short);
+            b = b.attribute("node_short_name", short);
         }
         if let Some(v) = &reg.icd_version {
-            b = b.metadata("icd_version", v);
+            b = b.attribute("icd_version", v);
         }
         if let Some(interval) = reg
             .status_definition
@@ -652,14 +636,14 @@ impl SapientParser {
             .and_then(|s| s.status_interval.as_ref())
             .and_then(duration_seconds)
         {
-            b = b.governed(t, "update_interval_s", fixed(interval, 1));
+            b = b.attribute("update_interval_s", fixed(interval, 1));
         }
         for sub in reg
             .node_definition
             .iter()
             .flat_map(|d| d.node_sub_type.iter())
         {
-            b = b.metadata("node_sub_type", sub);
+            b = b.attribute("node_sub_type", sub);
         }
         for (i, c) in reg.capabilities.iter().enumerate() {
             let text = [
@@ -673,17 +657,17 @@ impl SapientParser {
             .copied()
             .collect::<Vec<_>>()
             .join(" ");
-            b = b.metadata(format!("capability_{i}"), text);
+            b = b.attribute(format!("capability_{i}"), text);
         }
         if let Some(c) = reg.config_data.first() {
             if !c.manufacturer.is_empty() {
-                b = b.metadata("manufacturer", &c.manufacturer);
+                b = b.attribute("manufacturer", &c.manufacturer);
             }
             if !c.model.is_empty() {
-                b = b.metadata("model", &c.model);
+                b = b.attribute("model", &c.model);
             }
             if let Some(serial) = &c.serial_number {
-                b = b.metadata("serial_number", serial);
+                b = b.attribute("serial_number", serial);
             }
         }
         b.build()
@@ -700,15 +684,14 @@ impl SapientParser {
         let t = self.types.alert.as_str();
         let mut b = self.builder(t, node_id, observed, raw);
         let alert_id = a.alert_id.clone().unwrap_or_default();
-        b = b.metadata("source_uid", format!("{node_id}:{alert_id}"));
-        b = b.metadata("alert_id", alert_id);
+        b = b.attribute("source_uid", format!("{node_id}:{alert_id}"));
+        b = b.attribute("alert_id", alert_id);
         if let Some(kind) = a
             .alert_type
             .and_then(|x| v2::alert::AlertType::try_from(x).ok())
         {
             if kind != v2::alert::AlertType::Unspecified {
-                b = b.governed(
-                    t,
+                b = b.attribute(
                     "sapient_alert_type",
                     enum_name(Some(kind.as_str_name()), "ALERT_TYPE_"),
                 );
@@ -719,8 +702,7 @@ impl SapientParser {
             .and_then(|x| v2::alert::AlertStatus::try_from(x).ok())
         {
             if status != v2::alert::AlertStatus::Unspecified {
-                b = b.governed(
-                    t,
+                b = b.attribute(
                     "sapient_alert_status",
                     enum_name(Some(status.as_str_name()), "ALERT_STATUS_"),
                 );
@@ -731,8 +713,7 @@ impl SapientParser {
             .and_then(|x| v2::alert::DiscretePriority::try_from(x).ok())
         {
             if p != v2::alert::DiscretePriority::Unspecified {
-                b = b.governed(
-                    t,
+                b = b.attribute(
                     "sapient_priority",
                     enum_name(Some(p.as_str_name()), "DISCRETE_PRIORITY_"),
                 );
@@ -740,7 +721,7 @@ impl SapientParser {
         }
         if let Some(r) = a.ranking {
             if (0.0..=1.0).contains(&r) {
-                b = b.governed(t, "sapient_ranking", fixed(f64::from(r), 3));
+                b = b.attribute("sapient_ranking", fixed(f64::from(r), 3));
             }
         }
         if let Some(c) = a.confidence {
@@ -749,15 +730,15 @@ impl SapientParser {
             }
         }
         if let Some(d) = &a.description {
-            b = b.metadata("description", d);
+            b = b.attribute("description", d);
         }
         if let Some(region) = &a.region_id {
-            b = b.metadata("region_id", region);
+            b = b.attribute("region_id", region);
         }
         match &a.location_oneof {
-            Some(v2::alert::LocationOneof::Location(loc)) => b = self.place(b, t, loc, "location"),
+            Some(v2::alert::LocationOneof::Location(loc)) => b = self.place(b, loc, "location"),
             Some(v2::alert::LocationOneof::RangeBearing(rb)) => {
-                b = self.place_relative(b, t, node.location, rb)
+                b = self.place_relative(b, node.location, rb)
             }
             None => {}
         }
@@ -855,7 +836,7 @@ fn enum_name(name: Option<&str>, prefix: &str) -> String {
         .to_string()
 }
 
-/// A metadata key from free text: lower case, one underscore between words.
+/// An attribute key from free text: lower case, one underscore between words.
 fn key_safe(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut gap = false;
@@ -965,13 +946,6 @@ mod tests {
             .map(|a| a.value.as_str())
     }
 
-    fn metadata<'a>(e: &'a Event, key: &str) -> Option<&'a str> {
-        e.metadata
-            .iter()
-            .find(|m| m.key == key)
-            .map(|m| m.value.as_str())
-    }
-
     #[test]
     fn located_detection_in_contract_units() {
         let raw = detection_at(51.5074, -0.1278);
@@ -991,10 +965,10 @@ mod tests {
             attribute(e, "sapient_classification_confidence"),
             Some("0.800")
         );
-        assert_eq!(metadata(e, "classification_1"), Some("UAV"));
+        assert_eq!(attribute(e, "classification_1"), Some("UAV"));
         assert_eq!(e.timestamp, "2026-05-28T20:26:40Z");
         assert_eq!(
-            metadata(e, "source_uid"),
+            attribute(e, "source_uid"),
             Some(&format!("{NODE}:01J8Z1V4Q8K6T2N3S4W5X6Y7A1")[..])
         );
         assert_eq!(e.payload, raw);
@@ -1028,8 +1002,8 @@ mod tests {
     fn track_info_makes_a_track() {
         let e = &parser().parse(&tracked_report(None)).unwrap()[0];
         assert_eq!(e.entity_type, TYPE_TRACK);
-        assert_eq!(metadata(e, "info_track_quality"), Some("good"));
-        assert_eq!(metadata(e, "altitude_known"), Some("false"));
+        assert_eq!(attribute(e, "info_track_quality"), Some("good"));
+        assert_eq!(attribute(e, "altitude_known"), Some("false"));
     }
 
     #[test]
@@ -1039,12 +1013,7 @@ mod tests {
         let p = parser().with_entity_map(&map).unwrap();
         let e = &p.parse(&tracked_report(Some("UAV"))).unwrap()[0];
         assert_eq!(e.entity_type, "mim:aircraft");
-        assert_eq!(
-            attribute(e, "sapient_classification"),
-            None,
-            "a MIM type does not govern the SAPIENT names"
-        );
-        assert_eq!(metadata(e, "sapient_classification"), Some("UAV"));
+        assert_eq!(attribute(e, "sapient_classification"), Some("UAV"));
     }
 
     #[test]
@@ -1068,10 +1037,10 @@ mod tests {
         let e = &p.parse(&raw).unwrap()[0];
         assert!(e.location.is_none());
         assert_eq!(
-            metadata(e, "unlocated_reason"),
+            attribute(e, "unlocated_reason"),
             Some("node position not yet reported")
         );
-        assert_eq!(metadata(e, "range_m"), Some("1000.0"));
+        assert_eq!(attribute(e, "range_m"), Some("1000.0"));
 
         let s = &p.parse(&node_status()).unwrap()[0];
         assert_eq!(s.entity_type, TYPE_SENSOR_STATUS);
@@ -1130,8 +1099,8 @@ mod tests {
         assert_eq!(e.entity_type, TYPE_SENSOR_STATUS);
         assert_eq!(attribute(e, "sapient_node_type"), Some("RADAR"));
         assert_eq!(attribute(e, "update_interval_s"), Some("5.0"));
-        assert_eq!(metadata(e, "node_name"), Some("Bench radar"));
-        assert_eq!(metadata(e, "node_sub_type"), Some("holographic"));
+        assert_eq!(attribute(e, "node_name"), Some("Bench radar"));
+        assert_eq!(attribute(e, "node_sub_type"), Some("holographic"));
         assert_eq!(p.counters.registrations.load(Ordering::Relaxed), 1);
     }
 
@@ -1157,7 +1126,7 @@ mod tests {
             .unwrap()[0];
         assert_eq!(attribute(d, "speed"), Some("10.00"), "36 km/h is 10 m/s");
         assert_eq!(attribute(d, "course"), Some("90.0"));
-        assert_eq!(metadata(d, "velocity_units"), Some("km/h"));
+        assert_eq!(attribute(d, "velocity_units"), Some("km/h"));
     }
 
     #[test]
@@ -1176,7 +1145,7 @@ mod tests {
         assert_eq!(attribute(e, "sapient_alert_type"), Some("CRITICAL"));
         assert_eq!(attribute(e, "sapient_alert_status"), Some("ACTIVE"));
         assert_eq!(attribute(e, "sapient_priority"), Some("HIGH"));
-        assert_eq!(metadata(e, "description"), Some("UAV over the fence"));
+        assert_eq!(attribute(e, "description"), Some("UAV over the fence"));
         assert!(e.location.is_some());
     }
 
@@ -1261,12 +1230,7 @@ mod tests {
         let p = parser().with_types(o.types);
         let s = &p.parse(&node_status()).unwrap()[0];
         assert_eq!(s.entity_type, "mim:sensor");
-        assert_eq!(
-            attribute(s, "sapient_system"),
-            None,
-            "mim:sensor does not govern the SAPIENT names"
-        );
-        assert_eq!(metadata(s, "sapient_system"), Some("OK"));
+        assert_eq!(attribute(s, "sapient_system"), Some("OK"));
         let t: toml::Table = toml::from_str("[types]\nalert = \"action\"").unwrap();
         assert!(
             Options::from_table(&t).is_err(),

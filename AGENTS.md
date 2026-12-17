@@ -25,20 +25,23 @@ canonical `Event`s. That is the whole contract.
    worthless by dropping it: anything you don't decode today must survive in the
    payload for a later ontology to extract. *A connector must not decide what is
    valuable.*
-2. **Emit every decoded field as an attribute.** Use `.attribute(key, value)`.
-   On a graceful site, the default, Core's ingest moves undeclared keys into
-   quarantine metadata, where they are kept; on a strict site it rejects the
-   whole event. Put a field you know the ontology does not govern in metadata,
-   and otherwise do **not** gate on any ontology. Absent stays absent: never
-   invent a default (including
-   hostility — emit it only if the operator configured one).
-3. **Canonical names + units.** Governed attributes have declared units. Normalise
+2. **Emit every decoded field as an attribute, and nothing as metadata.** Use
+   `.attribute(key, value)`. Core sorts them: an attribute the site's ontology
+   declares, with a valid value, stays governed; Core moves any other into
+   metadata and still accepts the event. Do **not** consult the ontology to
+   decide where a field goes. Keep an event to at most 64 fields and 4,096
+   bytes in a value; the runtime drops one that is over. Absent stays absent:
+   never invent a default (including hostility — emit it only if the operator
+   configured one).
+3. **Canonical names + units.** Declared attributes have declared units. Normalise
    to them (speed → m/s, vertical_rate → m/s, altitude → metres, angles → degrees)
-   and keep the native value in metadata (`speed_kn`, `altitude_ft`, …). A value in
-   the wrong unit passes validation and is silently wrong. `heading` (where the
-   platform points) ≠ `course` (track over ground).
+   and keep the native value as its own attribute (`speed_kn`, `altitude_ft`, …). A
+   value in the wrong unit passes validation and is silently wrong. `heading`
+   (where the platform points) ≠ `course` (track over ground). Give a field the
+   ontology does not declare a snake_case name and never rename it, so a later
+   ontology revision can govern it under that name.
 4. **Native identity → `source_uid`.** Emit the feed's own id (ICAO, MMSI, sysid,
-   tail number, track number) as the `source_uid` **metadata** key, so Core keeps
+   tail number, track number) as the `source_uid` attribute, so Core keeps
    each platform its own track. The event `id` is always a fresh UUID (`.new_id()`).
 5. **Untrusted edge — never panic, never fabricate.** Bounds-check every read.
    Every failure is a typed error variant, not a panic or an unwrap on input. Reject
@@ -113,7 +116,7 @@ EventBuilder::new(source_id, "mim:aircraft")   // namespaced entity type
     .timestamp(rfc3339) / .now()                // observation time
     .payload(raw_bytes)                         // RULE 1: the raw frame, verbatim
     .attribute(key, value)                      // RULE 2: every decoded field
-    .metadata("source_uid", native_id)          // RULE 4: native identity + non-tactical ids
+    .attribute("source_uid", native_id)         // RULE 4: native identity
     .confidence(0.0..=1.0)                       // optional
     .build()?                                    // validates; propagate the error
 ```
