@@ -41,7 +41,7 @@ fn round1(v: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{attr, meta, num, observed, OBSERVED};
+    use crate::fixtures::{attr, num, observed, OBSERVED};
     use ajar_connector_common::Enrichment;
     use ajar_generic::{GenericParser, Mapping};
 
@@ -91,6 +91,6 @@ mod tests {
         assert_eq!(attr(&ev, "scan_type").as_deref(), Some("circular"));
         assert!(attr(&ev, "modulation").is_none());
         assert!(ev.location.is_none(), "an ESM bearing is not a position");
-        assert!(meta(&ev, "truth_lat").is_some());
+        assert!(attr(&ev, "truth_lat").is_some());
     }
 }

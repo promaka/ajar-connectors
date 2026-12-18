@@ -82,18 +82,18 @@ fn event_satisfies_core_content_contract() {
 }
 
 #[test]
-fn native_identity_is_preserved_as_metadata_not_id() {
+fn native_identity_is_source_uid_not_id() {
     let ev = connector_event();
     let native = "s4586:vehicle:7";
     assert_ne!(ev.id, native);
     assert!(
-        ev.metadata
+        ev.attributes
             .iter()
             .any(|m| m.key == "source_uid" && m.value == native),
-        "vehicle id must be preserved as source_uid metadata"
+        "vehicle id must be preserved as source_uid"
     );
     assert!(is_canonical(&ev.attributes), "attributes must be canonical");
-    assert!(is_canonical(&ev.metadata), "metadata must be canonical");
+    assert!(ev.metadata.is_empty(), "every field is an attribute");
 
     assert_eq!(ev.payload.as_slice(), inertial_frame().as_slice());
 

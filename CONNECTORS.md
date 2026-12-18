@@ -3,7 +3,10 @@
 
 Every connector turns one native feed into signed, canonical Ajar events. The raw
 frame is sealed verbatim with the connector's Ed25519 key, positions and kinematics
-are normalised to canonical units, and native identifiers are preserved.
+are normalised to canonical units, and native identifiers are preserved. Every
+field is sent as an attribute and Core sorts them: it governs the ones the site's
+ontology declares and keeps the rest as metadata
+([ATTRIBUTES.md](rust/connectors/ATTRIBUTES.md)).
 
 Pick by the wire format your equipment speaks rather than by its make. A radar and a
 ground station from different vendors that both emit ASTERIX use the same connector.
@@ -24,21 +27,21 @@ with a Core that accepts `v1`.
 
 | Package | Feed or role | Latest | Image |
 |---|---|---|---|
-| [`ajar-asterix`](rust/connectors/asterix) | Air: EUROCONTROL ASTERIX | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/asterix-v0.6.7) | `ajar-connector-asterix` |
-| [`ajar-adsb`](rust/connectors/adsb) | Air: ADS-B, SBS-1 / BaseStation | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/adsb-v0.6.7) | `ajar-connector-adsb` |
-| [`ajar-ais-nmea`](rust/connectors/ais-nmea) | Maritime: AIS over NMEA 0183 | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/ais-nmea-v0.6.7) | `ajar-connector-ais-nmea` |
-| [`ajar-gmti`](rust/connectors/gmti) | Land: STANAG 4607 GMTI | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/gmti-v0.6.7) | `ajar-connector-gmti` |
-| [`ajar-klv`](rust/connectors/klv) | ISR: STANAG 4609 / MISB ST 0601 | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/klv-v0.6.7) | `ajar-connector-klv` |
-| [`ajar-stanag4676`](rust/connectors/stanag4676) | ISR: STANAG 4676 tracking | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/stanag4676-v0.6.7) | `ajar-connector-stanag4676` |
-| [`ajar-mavlink`](rust/connectors/mavlink) | Unmanned: MAVLink | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/mavlink-v0.6.7) | `ajar-connector-mavlink` |
-| [`ajar-stanag4586`](rust/connectors/stanag4586) | Unmanned: STANAG 4586 UAS control | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/stanag4586-v0.6.7) | `ajar-connector-stanag4586` |
-| [`ajar-sapient`](rust/connectors/sapient) | Counter-UAS: SAPIENT ingress | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/sapient-v0.6.7) | `ajar-connector-sapient` |
+| [`ajar-asterix`](rust/connectors/asterix) | Air: EUROCONTROL ASTERIX | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/asterix-v0.7.0) | `ajar-connector-asterix` |
+| [`ajar-adsb`](rust/connectors/adsb) | Air: ADS-B, SBS-1 / BaseStation | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/adsb-v0.7.0) | `ajar-connector-adsb` |
+| [`ajar-ais-nmea`](rust/connectors/ais-nmea) | Maritime: AIS over NMEA 0183 | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/ais-nmea-v0.7.0) | `ajar-connector-ais-nmea` |
+| [`ajar-gmti`](rust/connectors/gmti) | Land: STANAG 4607 GMTI | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/gmti-v0.7.0) | `ajar-connector-gmti` |
+| [`ajar-klv`](rust/connectors/klv) | ISR: STANAG 4609 / MISB ST 0601 | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/klv-v0.8.0) | `ajar-connector-klv` |
+| [`ajar-stanag4676`](rust/connectors/stanag4676) | ISR: STANAG 4676 tracking | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/stanag4676-v0.7.0) | `ajar-connector-stanag4676` |
+| [`ajar-mavlink`](rust/connectors/mavlink) | Unmanned: MAVLink | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/mavlink-v0.7.0) | `ajar-connector-mavlink` |
+| [`ajar-stanag4586`](rust/connectors/stanag4586) | Unmanned: STANAG 4586 UAS control | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/stanag4586-v0.7.0) | `ajar-connector-stanag4586` |
+| [`ajar-sapient`](rust/connectors/sapient) | Counter-UAS: SAPIENT ingress | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/sapient-v0.7.0) | `ajar-connector-sapient` |
 | [`ajar-sapient-egress`](rust/connectors/sapient-egress) | Counter-UAS: SAPIENT egress | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/sapient-egress-v0.6.7) | `ajar-connector-sapient-egress` |
-| [`ajar-tak-cot`](rust/connectors/tak-cot) | C2: TAK / Cursor-on-Target ingress | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/tak-cot-v0.6.7) | `ajar-connector-tak-cot` |
+| [`ajar-tak-cot`](rust/connectors/tak-cot) | C2: TAK / Cursor-on-Target ingress | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/tak-cot-v0.7.0) | `ajar-connector-tak-cot` |
 | [`ajar-tak-egress`](rust/connectors/tak-egress) | C2: CoT egress to a TAK Server | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/tak-egress-v0.6.7) | `ajar-connector-tak-egress` |
-| [`ajar-generic`](rust/connectors/generic) | Any JSON, CSV or NMEA-like feed, by config | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/generic-v0.7.0) | `ajar-connector-generic` |
+| [`ajar-generic`](rust/connectors/generic) | Any JSON, CSV or NMEA-like feed, by config | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/generic-v0.8.0) | `ajar-connector-generic` |
 | [`ajar-generic-egress`](rust/connectors/generic-egress) | Governed events out as JSON over HTTP | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/generic-egress-v0.7.0) | `ajar-connector-generic-egress` |
-| [`ajar-feed-synthetic`](rust/connectors/feed-synthetic) | Test feed: one scenario on every wire format | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/feed-synthetic-v0.6.7) | `ajar-connector-feed-synthetic` |
+| [`ajar-feed-synthetic`](rust/connectors/feed-synthetic) | Test feed: one scenario on every wire format | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/feed-synthetic-v0.7.0) | `ajar-connector-feed-synthetic` |
 | [`synthetic-radar`](rust/examples/synthetic-radar) | Test feed: synthetic air tracks | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/synthetic-radar-v0.6.7) | `ajar-connector-synthetic-radar` |
 | [`ajar-connectors`](rust/connectors/cli) | Tool: install, enrol and run connectors on a machine | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/connectors-v0.7.0) | tarball only |
 | [connector chart](deploy/helm/connector) | Helm chart for any connector | [0.6.6](https://github.com/promaka/ajar-connectors/releases/tag/chart-v0.6.6) | `charts/connector` (OCI) |

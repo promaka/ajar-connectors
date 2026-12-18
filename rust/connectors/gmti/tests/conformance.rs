@@ -100,18 +100,19 @@ fn event_satisfies_core_content_contract() {
 }
 
 #[test]
-fn detection_identity_is_preserved_as_metadata_not_id() {
+fn detection_identity_is_source_uid_not_id() {
     let ev = connector_event();
     assert_eq!(ev.entity_type, "mim:object");
     let native = "REAPER-01:9001:3:42";
     assert_ne!(ev.id, native);
     assert!(
-        ev.metadata
+        ev.attributes
             .iter()
             .any(|m| m.key == "source_uid" && m.value == native),
-        "detection identity must be preserved as source_uid metadata"
+        "detection identity must be preserved as source_uid"
     );
-    assert!(is_canonical(&ev.metadata), "metadata must be canonical");
+    assert!(ev.metadata.is_empty(), "every field is an attribute");
+    assert!(is_canonical(&ev.attributes), "attributes must be canonical");
     assert!(
         ev.payload.first() == Some(&2u8),
         "payload starts with the dwell segment"

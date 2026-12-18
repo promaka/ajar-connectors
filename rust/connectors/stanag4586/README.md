@@ -50,7 +50,7 @@ its own track.
 
 **Location.** Latitude and longitude, radians on the wire, in degrees. The
 altitude is the #101 altitude in metres as sent, whatever its reference; the
-`altitude_type` metadata says which reference that is.
+`altitude_type` attribute says which reference that is.
 
 **Time.** The #101 Time Stamp (UTC seconds since 1970, §B.1.7). A value that
 is not finite or out of range falls back to receipt time.
@@ -66,7 +66,10 @@ is not finite or out of range falls back to receipt time.
 `heading` is where the airframe points, `course` is its track over the
 ground; they are not interchangeable.
 
-| Metadata | Content |
+Also sent as attributes. Core governs the ones the site's ontology declares
+and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
+
+| Attribute | Content |
 |---|---|
 | `source_uid` | as above |
 | `cucs_id` | the CUCS id from the message |

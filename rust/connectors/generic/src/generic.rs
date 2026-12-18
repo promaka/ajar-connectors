@@ -160,7 +160,7 @@ impl GenericParser {
         }
         for (src, key) in &m.metadata {
             if let Some(v) = rec.get(src) {
-                b = b.metadata(key.as_str(), v.as_ref());
+                b = b.attribute(key.as_str(), v.as_ref());
             }
         }
 
@@ -270,7 +270,7 @@ mod tests {
             .iter()
             .any(|a| a.key == "speed" && a.value == "110"));
         assert!(ev
-            .metadata
+            .attributes
             .iter()
             .any(|m| m.key == "device_id" && m.value == "abc-123"));
     }
@@ -296,7 +296,7 @@ mod tests {
             .unwrap();
         assert_eq!(ev.timestamp, "2026-06-10T08:00:00Z");
         assert!(ev
-            .metadata
+            .attributes
             .iter()
             .any(|m| m.key == "hull" && m.value == "HULL7"));
     }
@@ -348,7 +348,7 @@ mod tests {
         assert_eq!(ev.timestamp, "2026-06-10T08:00:00Z");
         assert_eq!(ev.location.as_ref().unwrap().longitude, 10.2);
         assert!(ev
-            .metadata
+            .attributes
             .iter()
             .any(|m| m.key == "source_uid" && m.value == "T-7"));
     }
@@ -358,10 +358,10 @@ mod tests {
         let ev = track("AIR", "H");
         assert_eq!(attribute(&ev, "hostility"), Some("Hostile"));
         assert!(
-            ev.metadata
+            ev.attributes
                 .iter()
                 .any(|m| m.key == "affiliation_code" && m.value == "H"),
-            "metadata keeps the native code"
+            "the native code is kept beside the translated value"
         );
     }
 
@@ -405,6 +405,14 @@ mod tests {
         m.values.insert("speed".into(), BTreeMap::new());
         let err = m.validate().unwrap_err().to_string();
         assert!(err.contains("[mapping.values.speed]"), "{err}");
+    }
+
+    #[test]
+    fn a_key_in_both_tables_is_refused() {
+        let mut m = track_mapping();
+        m.metadata.insert("/other".into(), "hostility".into());
+        let err = m.validate().unwrap_err().to_string();
+        assert!(err.contains("\"hostility\""), "{err}");
     }
 
     #[test]

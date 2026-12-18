@@ -62,7 +62,7 @@ fn capture_replays_to_a_geolocated_track() {
         assert!(range < last_range, "closing");
         last_range = range;
         assert_eq!(
-            e.metadata
+            e.attributes
                 .iter()
                 .find(|m| m.key == "source_uid")
                 .map(|m| m.value.as_str()),

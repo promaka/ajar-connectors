@@ -70,5 +70,5 @@ code in the [standards list](../../../docs/mapping-to-mim.md). They arrive as
 the attributes `carried_by_alt_id` and `observed_by_alt_id`, each with its
 `_standard` pair. `bearing_deg` is true, clockwise from north, from the receiver
 to the emitter. A bearing is not a fix, so the event has no location. The
-metadata keys `truth_lat` and `truth_lon` hold the position the bearing points
+attributes `truth_lat` and `truth_lon` hold the position the bearing points
 at, for checking an association.

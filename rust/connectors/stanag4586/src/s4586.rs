@@ -155,22 +155,22 @@ impl S4586Parser {
             .new_id()
             .payload(raw.to_vec())
             .location(s.lat, s.lon, s.altitude_m)
-            .metadata("source_uid", format!("s4586:vehicle:{}", s.vehicle_id))
-            .metadata("cucs_id", s.cucs_id.to_string())
-            .metadata("altitude_type", altitude_type(s.altitude_type))
+            .attribute("source_uid", format!("s4586:vehicle:{}", s.vehicle_id))
+            .attribute("cucs_id", s.cucs_id.to_string())
+            .attribute("altitude_type", altitude_type(s.altitude_type))
             .attribute("speed", format!("{speed_mps:.2}"))
             .attribute("course", format!("{course_deg:.1}"))
             .attribute("heading", format!("{:.1}", s.yaw_deg))
             .attribute("vertical_rate", format!("{climb_mps:.2}"))
-            .metadata("roll_deg", format!("{:.2}", s.roll_deg))
-            .metadata("pitch_deg", format!("{:.2}", s.pitch_deg))
-            .metadata("magnetic_variation_deg", format!("{:.3}", s.magvar_deg));
+            .attribute("roll_deg", format!("{:.2}", s.roll_deg))
+            .attribute("pitch_deg", format!("{:.2}", s.pitch_deg))
+            .attribute("magnetic_variation_deg", format!("{:.3}", s.magvar_deg));
 
         match rfc3339_from_unix_secs(s.timestamp_s) {
             Some(ts) => b = b.timestamp(ts),
             None => b = b.now(),
         }
-        b = b.metadata("timestamp_s", format!("{:.3}", s.timestamp_s));
+        b = b.attribute("timestamp_s", format!("{:.3}", s.timestamp_s));
         if let Some(aff) = &self.enrichment.hostility {
             b = b.attribute("hostility", aff.clone());
         }
@@ -246,7 +246,6 @@ mod tests {
     fn tactical<'a>(ev: &'a Event, key: &str) -> Option<&'a str> {
         ev.attributes
             .iter()
-            .chain(ev.metadata.iter())
             .find(|a| a.key == key)
             .map(|a| a.value.as_str())
     }

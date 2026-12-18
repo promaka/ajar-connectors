@@ -9,6 +9,26 @@ CONTRIBUTING.md, "Releases").
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
+### Changed
+
+- Every field is sent as an attribute and none as metadata, under the names
+  it had. Core governs the attributes the site's ontology declares and keeps
+  the rest as metadata, so a field the ontology later declares is governed
+  with no connector release. A site on Core 0.1.31 or earlier with
+  `AJAR_ONTOLOGY_MODE=strict` refuses events with undeclared attributes.
+- `environment` is sent on every entity type; Core keeps it as metadata on a
+  type that does not declare it.
+- An event with more than 64 fields, or a value over 4,096 bytes, is dropped,
+  logged and counted in `connector_rejected_total`, since Core would refuse it
+  when a site relays it.
+
+### Removed
+
+- The warning for an attribute the ontology does not declare, and the
+  `connector_ungoverned_total` metric. An unknown entity type is still logged.
+
 ## [0.6.7] - 2026-11-02
 
 ### Changed

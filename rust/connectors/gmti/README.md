@@ -58,7 +58,10 @@ may be in another packet, so the event is stamped with receipt time.
 
 An attribute is emitted only when its mask bit is set.
 
-| Metadata | Content |
+Also sent as attributes. Core governs the ones the site's ontology declares
+and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
+
+| Attribute | Content |
 |---|---|
 | `source_uid` | as above |
 | `platform` | packet header platform id |

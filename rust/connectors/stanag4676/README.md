@@ -50,7 +50,7 @@ or shorter than 16 bytes gives no identity.
 The altitude is the third value. When a point carries
 several `<dynamics>` blocks, the WGS-84 one wins; otherwise the first.
 Another coordinate system (ECEF, local Cartesian) is not projected: the event
-has no location and carries `coordinate_system` and `position_raw` metadata.
+has no location and carries `coordinate_system` and `position_raw`.
 
 **Time.** Reconstructed from the message base time as above, else receipt
 time.
@@ -81,11 +81,14 @@ Speed, course and vertical rate need a WGS-84 position and velocity.
 missile, a balloon or a bird, so the type stays `mim:object` and the domain
 rides as the `environment` attribute. STANAG 1241's `SUB-SURFACE` becomes
 `SUBSURFACE`. An absent environment is `UNKNOWN`. An unrecognised token is
-`UNKNOWN`, with the wire value in `environment_source` metadata. On an
-`[entity_map]` type that does not govern `environment`, such as
-`mim:aircraft`, the value goes to metadata instead.
+`UNKNOWN`, with the wire value in `environment_source`. On an
+`[entity_map]` type that does not declare `environment`, such as
+`mim:aircraft`, Core keeps the value as metadata.
 
-| Metadata | Content |
+Also sent as attributes. Core governs the ones the site's ontology declares
+and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
+
+| Attribute | Content |
 |---|---|
 | `source_uid` | track UUID |
 | `identity` | the STANAG 1241 identity, verbatim |
@@ -99,9 +102,8 @@ rides as the `environment` attribute. STANAG 1241's `SUB-SURFACE` becomes
 | `environment_source` | unrecognised environment token |
 | `coordinate_system`, `position_raw` | non-WGS-84 `cs` and position values |
 
-`object_class` and `track_status` go to metadata because no type in the
-vendored ontology governs them yet; they become attributes on a type that
-does.
+No type in the vendored ontology declares `object_class` or `track_status`
+yet, so Core keeps them as metadata until one does.
 
 **Policy tags.** The STANAG 4774 label becomes the policy tags Core reads.
 `NATO SECRET` gives `class:secret` and `policy:NATO`; a stated
@@ -134,7 +136,7 @@ connector has no `[options]`.
 
 ## Limits
 
-- Non-WGS-84 coordinate systems are kept in metadata, not projected.
+- Non-WGS-84 coordinate systems are sent as given, not projected.
 - `objectClass` is not mapped to a MIM type; that needs an APP-6 to MIM
   mapping.
 - Self-closing elements (`<dynamics cs="..."/>`) carry no position and are

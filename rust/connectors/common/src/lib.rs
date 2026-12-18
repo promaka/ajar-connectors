@@ -64,7 +64,6 @@ pub use config::{Config, EgressConfig, Enrichment, Framing, SensorSite, SpoolSet
 #[cfg(feature = "dds")]
 pub use config::{DdsOptions, DdsPayload, DdsReliability};
 pub use identity::GovernedIdentity;
-pub use ontology::GovernedAttribute;
 pub use profile::Profile;
 pub use runtime::{run, FrameParser, FrameSource, ParseError};
 
