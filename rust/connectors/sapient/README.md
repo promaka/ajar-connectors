@@ -96,6 +96,12 @@ Also sent as attributes:
 | positions | `altitude_known` (`false` when the position has no altitude); `<prefix>_x_error`, `<prefix>_y_error` (position error, in the coordinate's units); for a position that is not latitude and longitude: `<prefix>_x`, `_y`, `_z`, `_utm_zone`, `_coordinate_system`. The prefix is `location` for a detection or alert and `node` for a status report. |
 | range and bearing | `bearing_deg`, `range_m`, and `unlocated_reason` when no position was derived |
 
+A detection sends at most 32 of its repeated fields (`classification_<i>`,
+`info_<type>`, `signal_<i>_*`, `file_<i>_url`) and a registration at most 32
+`capability_<i>`, so the event stays inside Core's limit of 64 fields. When
+some are left out, `fields_omitted` gives the number and
+`sapient_capped_total` counts the event. The sealed message carries them all.
+
 ## Configuration
 
 Start from [`sapient.example.toml`](sapient.example.toml).
@@ -177,7 +183,7 @@ when:
 
 Metrics on `/metrics` when `AJAR_HEALTH_ADDR` is set:
 `sapient_unmapped_total`, `sapient_unlocated_total`,
-`sapient_registrations_total`, and in the `dmm` role
+`sapient_registrations_total`, `sapient_capped_total`, and in the `dmm` role
 `sapient_acknowledged_total` and `sapient_bad_framing_total`.
 
 ## Limits

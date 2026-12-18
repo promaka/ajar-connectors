@@ -123,6 +123,11 @@ struct Node {
 /// Bounds memory against a stream of fresh node ids.
 const MAX_NODES: usize = 4096;
 
+/// The most repeated fields one event carries (signals, info entries, extra
+/// classifications, files, capabilities). An event has at most 24 other
+/// fields, and Core accepts 64.
+const MAX_REPEATED: usize = 32;
+
 #[derive(Default)]
 struct Counters {
     /// Messages of a kind that publishes nothing (task, ack, error).
@@ -130,6 +135,8 @@ struct Counters {
     /// Range-and-bearing reports published without a position.
     unlocated: Arc<AtomicU64>,
     registrations: Arc<AtomicU64>,
+    /// Events that left repeated fields out to stay within [`MAX_REPEATED`].
+    capped: Arc<AtomicU64>,
 }
 
 pub struct SapientParser {
@@ -334,11 +341,6 @@ impl SapientParser {
                 b = b.attribute("sapient_classification_confidence", fixed(f64::from(c), 3));
             }
         }
-        for (i, c) in r.classification.iter().enumerate().skip(1) {
-            if let Some(t) = &c.r#type {
-                b = b.attribute(format!("classification_{i}"), t);
-            }
-        }
         if let Some(behaviour) = r.behaviour.iter().find_map(|x| x.r#type.as_deref()) {
             b = b.attribute("sapient_behaviour", behaviour);
         }
@@ -351,31 +353,51 @@ impl SapientParser {
         if let Some(colour) = &r.colour {
             b = b.attribute("colour", colour);
         }
+        if let Some(name) = node.name {
+            b = b.attribute("node_name", name);
+        }
+        let mut repeated = Vec::new();
+        for (i, c) in r.classification.iter().enumerate().skip(1) {
+            if let Some(t) = &c.r#type {
+                repeated.push((format!("classification_{i}"), t.clone()));
+            }
+        }
         for info in r.track_info.iter().chain(r.object_info.iter()) {
             if let (Some(t), Some(v)) = (&info.r#type, &info.value) {
-                b = b.attribute(format!("info_{}", key_safe(t)), v);
+                repeated.push((format!("info_{}", key_safe(t)), v.clone()));
             }
         }
         for (i, s) in r.signal.iter().enumerate() {
             if let Some(f) = s.centre_frequency {
-                b = b.attribute(
+                repeated.push((
                     format!("signal_{i}_centre_frequency"),
                     fixed(f64::from(f), 1),
-                );
+                ));
             }
             if let Some(a) = s.amplitude {
-                b = b.attribute(format!("signal_{i}_amplitude"), fixed(f64::from(a), 1));
+                repeated.push((format!("signal_{i}_amplitude"), fixed(f64::from(a), 1)));
             }
         }
         for (i, f) in r.associated_file.iter().enumerate() {
             if let Some(url) = &f.url {
-                b = b.attribute(format!("file_{i}_url"), url);
+                repeated.push((format!("file_{i}_url"), url.clone()));
             }
         }
-        if let Some(name) = node.name {
-            b = b.attribute("node_name", name);
+        self.capped(b, repeated).build()
+    }
+
+    /// Adds the first [`MAX_REPEATED`] of `fields` and, when some are left
+    /// out, how many. The sealed message still carries them all.
+    fn capped(&self, mut b: EventBuilder, fields: Vec<(String, String)>) -> EventBuilder {
+        let omitted = fields.len().saturating_sub(MAX_REPEATED);
+        for (key, value) in fields.into_iter().take(MAX_REPEATED) {
+            b = b.attribute(key, value);
         }
-        b.build()
+        if omitted > 0 {
+            self.counters.capped.fetch_add(1, Ordering::Relaxed);
+            b = b.attribute("fields_omitted", omitted.to_string());
+        }
+        b
     }
 
     /// A WGS-84 position from a `Location`, when its units say it is one.
@@ -645,6 +667,7 @@ impl SapientParser {
         {
             b = b.attribute("node_sub_type", sub);
         }
+        let mut capabilities = Vec::new();
         for (i, c) in reg.capabilities.iter().enumerate() {
             let text = [
                 c.category.as_deref(),
@@ -657,8 +680,9 @@ impl SapientParser {
             .copied()
             .collect::<Vec<_>>()
             .join(" ");
-            b = b.attribute(format!("capability_{i}"), text);
+            capabilities.push((format!("capability_{i}"), text));
         }
+        b = self.capped(b, capabilities);
         if let Some(c) = reg.config_data.first() {
             if !c.manufacturer.is_empty() {
                 b = b.attribute("manufacturer", &c.manufacturer);
@@ -759,6 +783,7 @@ impl FrameParser for SapientParser {
                 "sapient_registrations_total",
                 self.counters.registrations.clone(),
             ),
+            ("sapient_capped_total", self.counters.capped.clone()),
         ];
         if let Some(dmm) = &self.dmm {
             all.push(("sapient_acknowledged_total", dmm.registrations.clone()));
@@ -973,6 +998,41 @@ mod tests {
         );
         assert_eq!(e.payload, raw);
         assert!((e.confidence - 0.9).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_rich_detection_keeps_its_fixed_fields() {
+        let raw = envelope(Content::DetectionReport(v2::DetectionReport {
+            object_id: Some("x".into()),
+            location_oneof: Some(detection_report::LocationOneof::Location(latlng(
+                1.0, 2.0, None,
+            ))),
+            track_info: (0..40)
+                .map(|i| detection_report::TrackObjectInfo {
+                    r#type: Some(format!("note {i}")),
+                    value: Some("v".into()),
+                    error: None,
+                })
+                .collect(),
+            signal: (0..40)
+                .map(|i| detection_report::Signal {
+                    amplitude: Some(1.0),
+                    centre_frequency: Some(2400.0 + i as f32),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        }));
+        let p = parser();
+        let e = &p.parse(&raw).unwrap()[0];
+        assert_eq!(e.attributes.len(), 38);
+        assert!(e.location.is_some());
+        assert_eq!(attribute(e, "source_uid"), Some(&format!("{NODE}:x")[..]));
+        assert_eq!(attribute(e, "info_note_31"), Some("v"));
+        assert_eq!(attribute(e, "signal_0_amplitude"), None);
+        assert_eq!(attribute(e, "fields_omitted"), Some("88"));
+        assert_eq!(e.payload, raw);
+        assert_eq!(p.counters.capped.load(Ordering::Relaxed), 1);
     }
 
     fn tracked_report(classification: Option<&str>) -> Vec<u8> {

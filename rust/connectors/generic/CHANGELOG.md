@@ -25,7 +25,7 @@ CONTRIBUTING.md, "Releases").
   declare. An unknown entity type or a value outside a vocabulary is still
   refused.
 - An event with more than 64 fields, or a value over 4,096 bytes, is dropped,
-  logged and counted in `connector_rejected_total`, since Core would refuse it
+  logged and counted in `connector_over_limit_total`, since Core would refuse it
   when a site relays it.
 
 ### Removed

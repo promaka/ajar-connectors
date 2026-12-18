@@ -45,6 +45,8 @@ pub(crate) struct Metrics {
     pub received: Arc<AtomicU64>,
     pub published: Arc<AtomicU64>,
     pub rejected: Arc<AtomicU64>,
+    /// Parsed events dropped for being over [`MAX_FIELDS`] or [`MAX_VALUE_BYTES`].
+    pub over_limit: Arc<AtomicU64>,
     /// Events shed because a publish stalled past [`PUBLISH_DEADLINE`] with no
     /// spool configured.
     pub dropped_backpressure: Arc<AtomicU64>,
@@ -154,7 +156,7 @@ pub async fn run(
                 m.apply(&mut event);
             }
             if let Some(reason) = over_limit(&event) {
-                metrics.rejected.fetch_add(1, Ordering::Relaxed);
+                metrics.over_limit.fetch_add(1, Ordering::Relaxed);
                 tracing::warn!(
                     entity_type = %event.entity_type,
                     reason,
@@ -192,6 +194,7 @@ pub async fn run(
         received = metrics.received.load(Ordering::Relaxed),
         published = metrics.published.load(Ordering::Relaxed),
         rejected = metrics.rejected.load(Ordering::Relaxed),
+        over_limit = metrics.over_limit.load(Ordering::Relaxed),
         dropped_backpressure = metrics.dropped_backpressure.load(Ordering::Relaxed),
         spooled = metrics.spooled.load(Ordering::Relaxed),
         drained = metrics.drained.load(Ordering::Relaxed),

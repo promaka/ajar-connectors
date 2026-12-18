@@ -529,7 +529,8 @@ and can restrict egress to NATS only. Pull secrets, mTLS and health probes:
 ### 7d. Health and metrics
 
 Set `AJAR_HEALTH_ADDR=0.0.0.0:9090` on any method. Gives `/healthz` and
-`/metrics` with counters for received, published, rejected and
+`/metrics` with counters for received, published, rejected, over-limit
+(`connector_over_limit_total`, events Core would refuse for their size) and
 backpressure-dropped events, the spool (`connector_spooled_total`,
 `connector_drained_total`, `connector_spool_failed_total`,
 `connector_spool_corrupt_total`, `connector_spool_dropped_segments_total`)

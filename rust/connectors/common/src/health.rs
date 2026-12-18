@@ -61,6 +61,7 @@ pub(crate) fn spawn(metrics: Arc<Metrics>, extra: Vec<(&'static str, Arc<AtomicU
         ("connector_received_total", metrics.received.clone()),
         ("connector_published_total", metrics.published.clone()),
         ("connector_rejected_total", metrics.rejected.clone()),
+        ("connector_over_limit_total", metrics.over_limit.clone()),
         (
             "connector_dropped_backpressure_total",
             metrics.dropped_backpressure.clone(),

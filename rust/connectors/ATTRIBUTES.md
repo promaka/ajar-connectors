@@ -44,7 +44,7 @@ A connector does not decide what is valuable:
 5. **An event stays inside Core's limits.** At most 64 fields and 4,096 bytes
    in a value, so that an event a site accepts is also accepted when the site
    relays it. The shared runtime drops an event over either limit, logs why and
-   counts it in `connector_rejected_total`. The raw frame is not affected.
+   counts it in `connector_over_limit_total`. The raw frame is not affected.
 
 What Core still refuses is an event that is itself invalid: an `entity_type`
 the ontology does not have, or a type that requires a location arriving

@@ -21,7 +21,7 @@ CONTRIBUTING.md, "Releases").
 - `mmsi` is the MMSI in nine digits, as `alt_id` is, and is omitted when the
   MMSI is 0 or longer than nine digits. `source_uid` carries the number as sent.
 - An event with more than 64 fields, or a value over 4,096 bytes, is dropped,
-  logged and counted in `connector_rejected_total`, since Core would refuse it
+  logged and counted in `connector_over_limit_total`, since Core would refuse it
   when a site relays it.
 
 ### Removed
