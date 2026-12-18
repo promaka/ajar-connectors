@@ -3,7 +3,7 @@
 
 Config-driven ingress connector for simple sources that emit JSON objects or
 delimited rows. A `[mapping]` block in the connector's TOML says which record
-fields become the timestamp, location, confidence, attributes and metadata, and
+fields become the timestamp, location, confidence and attributes, and
 the connector publishes each record to Core as a signed event. No Rust is
 needed. A source that needs real parsing (a binary frame, reassembly, a wire
 standard) needs a hand-written connector, such as [tak-cot](../tak-cot) or
@@ -47,12 +47,16 @@ record or has no entry.
 | location | `lat_field`, `lon_field` in degrees and `alt_field` in metres, only when both lat and lon are present in the record |
 | confidence | `confidence_field`: a value above 1 is read as a percentage (87 becomes 0.87), then clamped to 0 to 1; 0 when unset or absent |
 | attributes | each `[mapping.attributes]` entry whose record field is present, translated by its `[mapping.values]` table when it has one, plus `hostility` from `default_hostility` |
-| metadata | each `[mapping.metadata]` entry whose record field is present |
+| more attributes | each `[mapping.metadata]` entry whose record field is present |
 
 Values pass through as text with no unit conversion. A mapped attribute must
 already be in the unit the ontology declares for it.
 
-Identity: map the feed's native id to the `source_uid` metadata key, so Core
+Every mapped field is sent as an attribute. Core governs the ones the site's
+ontology declares and keeps the rest as metadata; see
+[`../ATTRIBUTES.md`](../ATTRIBUTES.md).
+
+Identity: map the feed's native id to the `source_uid` key, so Core
 keeps each object its own track. A governed identity is set by mapping fields
 to the `alt_id` and `alt_id_standard` attributes where the entity type declares
 them. Without a `source_uid`, every event of the connector shares one track.
@@ -85,7 +89,7 @@ The connector config and the `[mapping]` block share one file. Three examples:
 | `confidence_field` | none | Record field with a detection or track confidence |
 | `[mapping.attributes]` | empty | `record_field = "attribute_key"` |
 | `[mapping.values.<attribute_key>]` | none | `record_value = "attribute_value"`, for a mapped attribute |
-| `[mapping.metadata]` | empty | `record_field = "metadata_key"` |
+| `[mapping.metadata]` | empty | `record_field = "attribute_key"`, see Two tables |
 
 `default_hostility` (default none) adds a `hostility` attribute to every event.
 
@@ -99,9 +103,9 @@ ajar-generic ./generic.toml --profile   # print the profile to register, then ex
 ### Ontology check at startup
 
 The connector refuses to start when the mapping
-names an entity type the vendored ontology does not declare, an attribute key
-one of its entity types does not declare, or a `default_hostility` or table
-value outside the attribute's vocabulary. Core would reject such events or quarantine the fields.
+names an entity type the vendored ontology does not declare, or a
+`default_hostility` or table value outside the attribute's vocabulary. Core
+would refuse such events or not govern the value.
 The log names each fault and the closest valid name. An `x:<vendor>:<type>`
 entity type skips the check and must be registered with Core first.
 
@@ -114,12 +118,14 @@ still published. Map the same field into `[mapping.metadata]` as well to keep
 the native code on the event. Every value in a table is checked against the
 ontology at startup.
 
-### Attribute or metadata
+### Two tables
 
-Put governed fields in `[mapping.attributes]`.
-Native ids, vendor vocabulary and anything the ontology does not govern go in
-`[mapping.metadata]`. A record's confidence goes in `confidence_field`; as an
-attribute it would be quarantined.
+Both `[mapping.attributes]` and `[mapping.metadata]` send attributes, and Core
+decides which are governed. The second table keeps its name so that existing
+configs load. It exists so one record field can be mapped twice, for example a
+code translated by a value table and the same code as sent. A key named in
+both tables is refused at startup. An event is limited to 64 fields. A
+record's confidence goes in `confidence_field`, not in either table.
 
 ### Unmapped fields
 
@@ -136,8 +142,8 @@ but it stays in the payload.
 ## Conformance
 
 `cargo test` checks that events meet Core's content contract (UUIDv7 id,
-RFC 3339 timestamp, sorted attributes and metadata), that a native id rides in
-metadata and never as the event id, and that the seal verifies under the
+RFC 3339 timestamp, sorted attributes, no metadata), that a native id is
+never the event id, and that the seal verifies under the
 published contract key. Every `*.example.toml` in the workspace is checked to
 parse, and each generic example to pass the startup ontology check. Property
 tests run 4096 cases each of arbitrary bytes (through a JSON and a CSV mapping)

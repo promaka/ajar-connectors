@@ -56,7 +56,10 @@ track per airframe. It is also the governed identity: `alt_id` is the address,
 Location is the reported latitude and longitude, with the barometric altitude
 in metres. Units follow [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
 
-| Metadata | Content |
+Also sent as attributes. Core governs the ones the site's ontology declares
+and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
+
+| Attribute | Content |
 |---|---|
 | `source_uid`, `icao` | ICAO address |
 | `speed_kn` | native ground speed |

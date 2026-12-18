@@ -59,17 +59,17 @@ fn native_icao_is_preserved_as_source_uid_not_id() {
     assert_eq!(ev.entity_type, "mim:aircraft");
     assert_ne!(ev.id, "4CA2D6");
     assert!(
-        ev.metadata
+        ev.attributes
             .iter()
             .any(|m| m.key == "source_uid" && m.value == "4CA2D6"),
         "ICAO must be the stable source_uid"
     );
     assert!(ev
-        .metadata
+        .attributes
         .iter()
         .any(|m| m.key == "icao" && m.value == "4CA2D6"));
-    assert!(!ev.attributes.iter().any(|a| a.key == "icao"));
-    assert!(is_canonical(&ev.metadata), "metadata must be canonical");
+    assert!(ev.metadata.is_empty(), "every field is an attribute");
+    assert!(is_canonical(&ev.attributes), "attributes must be canonical");
     let loc = ev
         .location
         .as_ref()

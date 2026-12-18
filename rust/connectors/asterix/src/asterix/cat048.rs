@@ -117,7 +117,7 @@ pub(super) fn decode(items: &[(Item, &[u8])], sensor: Option<&Sensor>) -> Asteri
 mod tests {
     use super::{Item, UAP};
     use crate::asterix::testutil::{
-        attr, block, cat048_record, fspec, meta, parser, u16b, OBSERVED, SITE,
+        attr, block, cat048_record, fspec, parser, u16b, OBSERVED, SITE,
     };
     use ajar_connector_common::FrameParser;
     use std::sync::atomic::Ordering;
@@ -155,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn polar_in_metadata_without_sensor() {
+    fn polar_is_kept_without_sensor() {
         let p = parser();
         let t = p
             .parse_block(&block(48, &cat048_record()))
@@ -163,8 +163,8 @@ mod tests {
             .remove(0);
         let ev = p.to_event_at(t, OBSERVED).unwrap();
         assert!(ev.location.is_none());
-        assert_eq!(meta(&ev, "range_nm"), Some("100.000"));
-        assert_eq!(meta(&ev, "azimuth_deg").map(|s| &s[..2]), Some("45"));
+        assert_eq!(attr(&ev, "range_nm"), Some("100.000"));
+        assert_eq!(attr(&ev, "azimuth_deg").map(|s| &s[..2]), Some("45"));
     }
 
     #[test]

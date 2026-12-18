@@ -60,20 +60,19 @@ fn event_satisfies_core_content_contract() {
 }
 
 #[test]
-fn native_id_is_preserved_as_metadata_not_id() {
+fn native_id_is_source_uid_not_id() {
     let ev = connector_event();
     assert_eq!(ev.entity_type, "x:acme:sensor");
     assert_ne!(ev.id, "acme-77");
     assert!(ev
-        .metadata
+        .attributes
         .iter()
         .any(|m| m.key == "device_id" && m.value == "acme-77"));
     assert!(ev
         .attributes
         .iter()
         .any(|a| a.key == "heading" && a.value == "225"));
-    assert!(!ev.attributes.iter().any(|a| a.key == "device_id"));
-    assert!(is_canonical(&ev.metadata), "metadata must be canonical");
+    assert!(ev.metadata.is_empty(), "every field is an attribute");
     assert!(is_canonical(&ev.attributes), "attributes must be canonical");
 }
 

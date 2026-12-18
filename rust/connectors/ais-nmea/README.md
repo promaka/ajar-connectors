@@ -60,10 +60,13 @@ absolute time.
 | `alt_id`, `alt_id_standard` | see Identity | |
 | `hostility` | as configured | Only with `default_hostility` |
 
-| Metadata | Content |
+Also sent as attributes. Core governs the ones the site's ontology declares
+and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
+
+| Attribute | Content |
 |---|---|
 | `source_uid` | MMSI |
-| `mmsi` | MMSI, also when it is 0 |
+| `mmsi` | MMSI in nine digits, when it is 1 to 999999999 |
 | `speed_kn` | Native speed over ground in knots |
 | `imo` | IMO number from type 5, when known |
 | `payload_truncated` | `true` when carried sentences were dropped over the cap |
@@ -87,7 +90,9 @@ set only as described under Behaviour.
 | `callsign` | text | The label the radar operator gave the target |
 | `hostility` | as configured | Only with `default_hostility` |
 
-| Metadata | Content |
+Also sent as attributes:
+
+| Attribute | Content |
 |---|---|
 | `source_uid` | `arpa-<number>` |
 | `target_number` | Target number as the radar reports it |
@@ -175,7 +180,7 @@ ellipsoid at radar ranges.
 A target gets no location when there is no observer, or when its bearing is
 relative (`R`). Resolving a relative bearing needs own heading, which TTM does
 not carry, and a wrong assumption would put the contact on the wrong side of
-the ship. The range and bearing still ride in metadata.
+the ship. The range and bearing are still sent.
 
 ### Non-tracking targets
 
@@ -209,7 +214,7 @@ AIS payload.
 ## Conformance
 
 `cargo test` checks that events meet Core's content contract (UUIDv7 id,
-RFC 3339 timestamp, sorted metadata) and that the seal verifies under the
+RFC 3339 timestamp, sorted attributes, no metadata) and that the seal verifies under the
 published contract key. The decode is checked against real, pyais-verified
 `!AIVDM` sentences (MMSI 227006760 and 603916439) and a captured TAG-block
 sentence from the Norwegian feed. Property tests run 4096 cases each of

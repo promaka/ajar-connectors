@@ -58,7 +58,8 @@ pub struct Mapping {
     pub attributes: BTreeMap<String, String>,
     #[serde(default)]
     pub values: BTreeMap<String, BTreeMap<String, String>>,
-    /// Record field to metadata key.
+    /// Record field to a second attribute key, such as the native code beside
+    /// a translated value.
     #[serde(default)]
     pub metadata: BTreeMap<String, String>,
 }
@@ -96,6 +97,9 @@ impl Mapping {
         if let Some(key) = self.values.keys().find(|k| !mapped.contains(k.as_str())) {
             anyhow::bail!("[mapping.values.{key}] names no attribute in [mapping.attributes]");
         }
+        if let Some(key) = self.metadata.values().find(|k| mapped.contains(k.as_str())) {
+            anyhow::bail!("{key:?} is a key in both [mapping.attributes] and [mapping.metadata]");
+        }
         if self.format == Format::Csv {
             let pointer = [
                 &self.entity_type_field,
@@ -118,9 +122,8 @@ impl Mapping {
     }
 
     /// One declaration per entity type the mapping can emit, for the startup ontology check:
-    /// every mapped attribute, `hostility` from `default_hostility`, and each value table.
+    /// `hostility` from `default_hostility`, and each value table.
     pub fn declared(&self, default_hostility: Option<&str>) -> Vec<Declared> {
-        let attributes: Vec<String> = self.attributes.values().cloned().collect();
         let mut fixed_values: Vec<(String, String)> = self
             .values
             .iter()
@@ -133,7 +136,6 @@ impl Mapping {
             .into_iter()
             .map(|entity_type| Declared {
                 entity_type: entity_type.to_string(),
-                attributes: attributes.clone(),
                 fixed_values: fixed_values.clone(),
             })
             .collect()

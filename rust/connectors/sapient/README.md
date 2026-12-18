@@ -82,9 +82,9 @@ Attributes:
 A value outside its range (confidence, power level, ranking) is not emitted.
 A detection's or alert's confidence in 0 to 1 becomes the event's
 `confidence`. When an event's entity type is a MIM type, which does not
-declare these names, each one goes to metadata under the same key.
+declare these names, Core keeps each one as metadata under the same key.
 
-Metadata keys:
+Also sent as attributes:
 
 | Message | Keys |
 |---|---|
@@ -95,6 +95,16 @@ Metadata keys:
 | alert | `alert_id`, `description`, `region_id` |
 | positions | `altitude_known` (`false` when the position has no altitude); `<prefix>_x_error`, `<prefix>_y_error` (position error, in the coordinate's units); for a position that is not latitude and longitude: `<prefix>_x`, `_y`, `_z`, `_utm_zone`, `_coordinate_system`. The prefix is `location` for a detection or alert and `node` for a status report. |
 | range and bearing | `bearing_deg`, `range_m`, and `unlocated_reason` when no position was derived |
+
+A detection sends at most 32 of its repeated fields (`classification_<i>`,
+`info_<type>`, `signal_<i>_*`, `file_<i>_url`) and a registration at most 32
+`capability_<i>`, so the event stays inside Core's limit of 64 fields. When
+some are left out, `fields_omitted` gives the number and
+`sapient_capped_total` counts the event. The sealed message carries them all.
+
+A name that repeats in one message (two `info_<type>` of the same type, two
+`status_<type>`, two `node_sub_type`) is numbered from the second on:
+`info_note`, `info_note_2`.
 
 ## Configuration
 
@@ -136,7 +146,7 @@ ajar invite sapient-fusion-1 --connector sapient --entities sapient: \
 
 A site that has not registered the fragment sets `[options.types]` to MIM
 types, for example `track = "mim:aircraft"` and `sensor_status = "mim:sensor"`.
-The SAPIENT-specific attributes then go to metadata.
+Core then keeps the SAPIENT-specific attributes as metadata.
 
 ## Behaviour
 
@@ -162,7 +172,7 @@ north rates.
 **Positions.** A latitude-longitude position, in degrees or radians, becomes
 the event location in WGS-84 degrees and metres; a missing altitude is 0 with
 `altitude_known = false`. A UTM position, or one outside the globe, gives no
-location and goes to metadata.
+location and is sent as attributes.
 
 **Range and bearing.** A report given as range and bearing is placed from the
 node's last reported position on a sphere of mean Earth radius, accurate to
@@ -177,7 +187,7 @@ when:
 
 Metrics on `/metrics` when `AJAR_HEALTH_ADDR` is set:
 `sapient_unmapped_total`, `sapient_unlocated_total`,
-`sapient_registrations_total`, and in the `dmm` role
+`sapient_registrations_total`, `sapient_capped_total`, and in the `dmm` role
 `sapient_acknowledged_total` and `sapient_bad_framing_total`.
 
 ## Limits

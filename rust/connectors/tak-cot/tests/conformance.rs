@@ -44,18 +44,17 @@ fn event_satisfies_core_content_contract() {
 }
 
 #[test]
-fn native_uid_is_preserved_as_metadata_not_id() {
+fn native_uid_is_source_uid_not_id() {
     let ev = connector_event();
     assert_eq!(ev.entity_type, "mim:aircraft");
     assert_ne!(ev.id, "ANDROID-a1b2c3d4");
     assert!(
-        ev.metadata
+        ev.attributes
             .iter()
             .any(|m| m.key == "source_uid" && m.value == "ANDROID-a1b2c3d4"),
-        "CoT uid must be preserved as metadata"
+        "CoT uid must be the source_uid"
     );
-    assert!(!ev.attributes.iter().any(|a| a.key == "source_uid"));
-    assert!(is_canonical(&ev.metadata), "metadata must be canonical");
+    assert!(ev.metadata.is_empty(), "every field is an attribute");
     assert!(
         ev.attributes
             .iter()

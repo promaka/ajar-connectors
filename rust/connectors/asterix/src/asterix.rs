@@ -21,9 +21,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use ajar_connector::{BuildError, Event, EventBuilder};
 use ajar_connector_common::ontology::{self, Declared};
-use ajar_connector_common::{
-    Enrichment, FrameParser, GovernedAttribute, GovernedIdentity, ParseError,
-};
+use ajar_connector_common::{Enrichment, FrameParser, GovernedIdentity, ParseError};
 
 pub use cat034::{RadarStatus, ServiceReport};
 use cat034::{
@@ -203,7 +201,6 @@ impl AsterixParser {
         if let Some(v) = &self.surface_domain {
             let declared = Declared {
                 entity_type: "mim:object".to_string(),
-                attributes: vec!["environment".to_string()],
                 fixed_values: vec![("environment".to_string(), v.clone())],
             };
             if let Some(f) = ontology::check(&declared).first() {
@@ -353,8 +350,8 @@ impl AsterixParser {
         let mut b = EventBuilder::new(self.source_id.clone(), entity_type)
             .new_id()
             .payload(t.raw)
-            .metadata("source_uid", source_uid)
-            .metadata("asterix_category", t.category.to_string());
+            .attribute("source_uid", source_uid)
+            .attribute("asterix_category", t.category.to_string());
         if let Some((standard, id)) = identity {
             b = b.identity(standard, id);
         }
@@ -362,8 +359,8 @@ impl AsterixParser {
         // zero sigma is a field the sender left blank.
         if let Some((sx, sy)) = t.position_sd_m {
             b = b
-                .metadata("position_sd_x_m", format!("{sx:.2}"))
-                .metadata("position_sd_y_m", format!("{sy:.2}"));
+                .attribute("position_sd_x_m", format!("{sx:.2}"))
+                .attribute("position_sd_y_m", format!("{sy:.2}"));
             let h = sx.hypot(sy);
             if h > 0.0 {
                 b = b.attribute("position_accuracy_h_m", format!("{h:.2}"));
@@ -381,64 +378,61 @@ impl AsterixParser {
                 b = b.attribute("speed_accuracy", format!("{s:.2}"));
             }
         }
-        // `environment` is governed on the untyped class alone; a typed class
-        // keeps it in metadata.
         if let Some(env) = &self.surface_domain {
-            b = b.governed(entity_type, "environment", env.clone());
+            b = b.attribute("environment", env.clone());
         }
         if let (Some(lat), Some(lon)) = (t.lat, t.lon) {
             b = b.location(lat, lon, t.alt_ft.map(|ft| ft * FT_TO_M).unwrap_or(0.0));
         } else if let Some((rho, theta)) = t.polar {
-            b = b.metadata("range_nm", format!("{rho:.3}"));
-            b = b.metadata("azimuth_deg", format!("{theta:.3}"));
+            b = b.attribute("range_nm", format!("{rho:.3}"));
+            b = b.attribute("azimuth_deg", format!("{theta:.3}"));
         } else if let Some((x, y)) = t.cartesian_m {
-            b = b.metadata("x_m", format!("{x:.0}"));
-            b = b.metadata("y_m", format!("{y:.0}"));
+            b = b.attribute("x_m", format!("{x:.0}"));
+            b = b.attribute("y_m", format!("{y:.0}"));
         }
         if let Some((length, width, orientation)) = t.size {
-            b = b.metadata("target_length_m", format!("{length:.0}"));
+            b = b.attribute("target_length_m", format!("{length:.0}"));
             if let Some(w) = width {
-                b = b.metadata("target_width_m", format!("{w:.0}"));
+                b = b.attribute("target_width_m", format!("{w:.0}"));
             }
             if let Some(o) = orientation {
-                b = b.metadata("target_orientation_deg", format!("{o:.1}"));
+                b = b.attribute("target_orientation_deg", format!("{o:.1}"));
             }
         }
         if let Some(rt) = t.report_type {
-            b = b.metadata("report_type", rt);
+            b = b.attribute("report_type", rt);
         }
         if let Some(fleet) = t.vehicle_fleet {
-            b = b.metadata("vehicle_fleet", fleet);
+            b = b.attribute("vehicle_fleet", fleet);
         }
         if let Some(ft) = t.alt_ft {
-            b = b.metadata("altitude_ft", format!("{ft:.0}"));
+            b = b.attribute("altitude_ft", format!("{ft:.0}"));
         }
         if let Some(tod) = t.time_of_day_s {
-            b = b.metadata("time_of_day_s", format!("{tod:.3}"));
+            b = b.attribute("time_of_day_s", format!("{tod:.3}"));
         }
         if let Some(aff) = self.enrichment.hostility.as_deref() {
             b = b.attribute("hostility", aff);
         }
         if let Some(kn) = t.ground_speed_kn {
             b = b.attribute("speed", format!("{:.2}", kn * KNOTS_TO_MPS));
-            b = b.metadata("speed_kn", format!("{kn:.1}"));
+            b = b.attribute("speed_kn", format!("{kn:.1}"));
         }
         if let Some(deg) = t.track_angle_deg {
             b = b.attribute("course", format!("{deg:.1}"));
         }
         if let Some(ftmin) = t.vertical_rate_ftmin {
             b = b.attribute("vertical_rate", format!("{:.1}", ftmin * FT_TO_M / 60.0));
-            b = b.metadata("vertical_rate_ftmin", format!("{ftmin:.0}"));
+            b = b.attribute("vertical_rate_ftmin", format!("{ftmin:.0}"));
         }
-        // Governed on aircraft; a surface plot keeps it in metadata.
         if let Some(sq) = t.squawk {
-            b = b.governed(entity_type, "squawk", sq);
+            b = b.attribute("squawk", sq);
         }
         if let Some(cs) = t.callsign {
             b = b.attribute("callsign", cs);
         }
         if let Some(cat) = t.emitter {
-            b = b.metadata("emitter_category", cat);
+            b = b.attribute("emitter_category", cat);
         }
         b
     }
@@ -454,9 +448,9 @@ impl AsterixParser {
         let mut b = EventBuilder::new(self.source_id.clone(), entity_type.clone())
             .new_id()
             .payload(r.raw)
-            .metadata("source_uid", format!("asterix:radar:{}:{}", r.sac, r.sic))
-            .metadata("asterix_category", CAT034.to_string())
-            .metadata("message_type", message_type)
+            .attribute("source_uid", format!("asterix:radar:{}:{}", r.sac, r.sic))
+            .attribute("asterix_category", CAT034.to_string())
+            .attribute("message_type", message_type)
             .identity("ASTERIX", format!("{}:{}", r.sac, r.sic));
         if let Some((lat, lon, h)) = r.position {
             b = b.location(lat, lon, h);
@@ -467,43 +461,35 @@ impl AsterixParser {
             b = b.attribute("hostility", aff);
         }
         if let Some(tod) = r.time_of_day_s {
-            b = b.metadata("time_of_day_s", format!("{tod:.3}"));
+            b = b.attribute("time_of_day_s", format!("{tod:.3}"));
         }
         if let Some(p) = r.rotation_period_s {
             // The rotation period is the scan period, and on a north marker
             // also the heartbeat interval; strobes are not periodic.
             b = b
-                .governed(&entity_type, "scan_period_s", format!("{p:.3}"))
-                .metadata("rotation_period_s", format!("{p:.3}"));
+                .attribute("scan_period_s", format!("{p:.3}"))
+                .attribute("rotation_period_s", format!("{p:.3}"));
             if r.message_type == NORTH_MARKER {
-                b = b.governed(&entity_type, "update_interval_s", format!("{p:.3}"));
+                b = b.attribute("update_interval_s", format!("{p:.3}"));
             }
         }
         if let Some(sec) = r.sector {
-            b = b.metadata("sector", sec.to_string());
+            b = b.attribute("sector", sec.to_string());
         }
         if let Some((r0, r1, a0, a1)) = r.window {
             // On a north marker the window is the radar's coverage; on a
-            // jamming strobe it is the jammed sector and stays in metadata.
+            // jamming strobe it is the jammed sector.
             if r.message_type == NORTH_MARKER {
                 b = b
-                    .governed(
-                        &entity_type,
-                        "coverage_bearing_start_deg",
-                        format!("{a0:.3}"),
-                    )
-                    .governed(&entity_type, "coverage_bearing_end_deg", format!("{a1:.3}"))
-                    .governed(
-                        &entity_type,
-                        "detection_range_m",
-                        format!("{:.0}", r1 * NM_TO_M),
-                    );
+                    .attribute("coverage_bearing_start_deg", format!("{a0:.3}"))
+                    .attribute("coverage_bearing_end_deg", format!("{a1:.3}"))
+                    .attribute("detection_range_m", format!("{:.0}", r1 * NM_TO_M));
             }
             b = b
-                .metadata("window_range_start_nm", format!("{r0:.3}"))
-                .metadata("window_range_end_nm", format!("{r1:.3}"))
-                .metadata("window_azimuth_start_deg", format!("{a0:.3}"))
-                .metadata("window_azimuth_end_deg", format!("{a1:.3}"));
+                .attribute("window_range_start_nm", format!("{r0:.3}"))
+                .attribute("window_range_end_nm", format!("{r1:.3}"))
+                .attribute("window_azimuth_start_deg", format!("{a0:.3}"))
+                .attribute("window_azimuth_end_deg", format!("{a1:.3}"));
         }
         let flags = [
             ("nogo", r.status.nogo),
@@ -517,7 +503,7 @@ impl AsterixParser {
         ];
         for (key, value) in flags {
             if let Some(v) = value {
-                b = b.metadata(key, if v { "true" } else { "false" });
+                b = b.attribute(key, if v { "true" } else { "false" });
             }
         }
         b
@@ -643,106 +629,24 @@ mod tests {
     }
 
     #[test]
-    fn every_emitted_attribute_is_declared() {
-        // Checked per entity type, as the ontology governs attributes.
-        struct Emission<'a> {
-            entity_type: &'a str,
-            attributes: &'a [&'a str],
-            fixed_values: &'a [(&'a str, &'a str)],
-        }
-        const SURFACE_TRACK: &[&str] =
-            &["hostility", "speed", "course", "alt_id", "alt_id_standard"];
-        let emissions = [
-            Emission {
-                entity_type: "mim:aircraft",
-                attributes: &[
-                    "hostility",
-                    "speed",
-                    "course",
-                    "vertical_rate",
-                    "squawk",
-                    "callsign",
-                    "alt_id",
-                    "alt_id_standard",
-                    "position_accuracy_h_m",
-                    "position_accuracy_v_m",
-                    "speed_accuracy",
-                ],
-                fixed_values: &[
-                    ("alt_id_standard", "ICAO24"),
-                    ("alt_id_standard", "ASTERIX"),
-                ],
-            },
-            Emission {
-                entity_type: "mim:object",
-                attributes: &[
-                    "hostility",
-                    "speed",
-                    "course",
-                    "environment",
-                    "alt_id",
-                    "alt_id_standard",
-                    "position_accuracy_h_m",
-                ],
-                fixed_values: &[
-                    ("environment", "SURFACE"),
-                    ("environment", "LAND"),
-                    ("environment", "SUBSURFACE"),
-                    ("environment", "AIR"),
-                    ("alt_id_standard", "ASTERIX"),
-                ],
-            },
-            Emission {
-                entity_type: "mim:vessel",
-                attributes: SURFACE_TRACK,
-                fixed_values: &[],
-            },
-            Emission {
-                entity_type: "mim:surface-vessel",
-                attributes: SURFACE_TRACK,
-                fixed_values: &[],
-            },
-            Emission {
-                entity_type: "mim:subsurface-vessel",
-                attributes: SURFACE_TRACK,
-                fixed_values: &[],
-            },
-            Emission {
-                entity_type: "mim:land-vehicle",
-                attributes: SURFACE_TRACK,
-                fixed_values: &[],
-            },
-            Emission {
-                entity_type: "mim:sensor",
-                attributes: &[
-                    "hostility",
-                    "alt_id",
-                    "alt_id_standard",
-                    "scan_period_s",
-                    "update_interval_s",
-                    "coverage_bearing_start_deg",
-                    "coverage_bearing_end_deg",
-                    "detection_range_m",
-                ],
-                fixed_values: &[("alt_id_standard", "ASTERIX")],
-            },
+    fn fixed_values_are_in_the_vocabulary() {
+        let cases = [
+            ("mim:aircraft", "alt_id_standard", "ICAO24"),
+            ("mim:aircraft", "alt_id_standard", "ASTERIX"),
+            ("mim:object", "alt_id_standard", "ASTERIX"),
+            ("mim:object", "environment", "SURFACE"),
+            ("mim:object", "environment", "LAND"),
+            ("mim:object", "environment", "SUBSURFACE"),
+            ("mim:object", "environment", "AIR"),
+            ("mim:sensor", "alt_id_standard", "ASTERIX"),
         ];
-        for e in emissions {
+        for (entity_type, key, value) in cases {
             let declared = Declared {
-                entity_type: e.entity_type.to_string(),
-                attributes: e.attributes.iter().map(|s| s.to_string()).collect(),
-                fixed_values: e
-                    .fixed_values
-                    .iter()
-                    .map(|(k, v)| (k.to_string(), v.to_string()))
-                    .collect(),
+                entity_type: entity_type.to_string(),
+                fixed_values: vec![(key.to_string(), value.to_string())],
             };
             let faults = ontology::check(&declared);
-            assert!(
-                faults.is_empty(),
-                "{}: undeclared: {faults:?}",
-                e.entity_type
-            );
+            assert!(faults.is_empty(), "{entity_type}: {faults:?}");
         }
     }
 }

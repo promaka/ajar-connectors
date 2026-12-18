@@ -62,12 +62,14 @@ receipt time.
 | `platform_designation` | text | tag 10 |
 | `hostility` | MIM `HostilityCodeType` | `default_hostility`, only when configured |
 
-In the vendored ontology, `heading` is governed on `mim:aircraft`, and `pitch`,
-`roll` and `platform_designation` are not. See
-[ATTRIBUTES.md](../ATTRIBUTES.md) for what a graceful or a strict site does with
-an undeclared key.
+In the vendored ontology, `heading` is declared on `mim:aircraft`, and `pitch`,
+`roll` and `platform_designation` are not. Core governs the attributes the
+site's ontology declares and keeps the rest as metadata; see
+[ATTRIBUTES.md](../ATTRIBUTES.md).
 
-| Metadata | Content |
+Also sent as attributes:
+
+| Attribute | Content |
 |---|---|
 | `source_uid` | as above |
 | `tail_number` | tag 4 |

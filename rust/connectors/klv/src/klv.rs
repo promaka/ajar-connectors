@@ -131,16 +131,16 @@ impl KlvParser {
             .payload(m.raw);
 
         if let Some(id) = m.tail_number.as_ref().or(m.designation.as_ref()) {
-            b = b.metadata("source_uid", id.as_str());
+            b = b.attribute("source_uid", id.as_str());
         }
         if let Some(t) = m.tail_number {
-            b = b.metadata("tail_number", t);
+            b = b.attribute("tail_number", t);
         }
         if let Some(mi) = m.mission_id {
-            b = b.metadata("mission_id", mi);
+            b = b.attribute("mission_id", mi);
         }
         if let Some(v) = m.ls_version {
-            b = b.metadata("uas_ls_version", v.to_string());
+            b = b.attribute("uas_ls_version", v.to_string());
         }
         if let Some(aff) = self.enrichment.hostility.as_deref() {
             b = b.attribute("hostility", aff);
@@ -326,13 +326,6 @@ mod tests {
             .map(|a| a.value.as_str())
     }
 
-    fn meta<'a>(ev: &'a Event, k: &str) -> Option<&'a str> {
-        ev.metadata
-            .iter()
-            .find(|m| m.key == k)
-            .map(|m| m.value.as_str())
-    }
-
     #[test]
     fn decodes_position_attitude_and_identity() {
         let m = parser().parse_set(&sample()).unwrap().unwrap();
@@ -355,8 +348,8 @@ mod tests {
         let p = KlvParser::new("uas-klv-1", Enrichment::default().with_hostility("Friend"));
         let m = p.parse_set(&sample()).unwrap().unwrap();
         let ev = p.to_event_at(m, OBSERVED).unwrap();
-        assert_eq!(meta(&ev, "source_uid"), Some("AB123"));
-        assert_eq!(meta(&ev, "tail_number"), Some("AB123"));
+        assert_eq!(attr(&ev, "source_uid"), Some("AB123"));
+        assert_eq!(attr(&ev, "tail_number"), Some("AB123"));
         assert_eq!(attr(&ev, "heading"), Some("270.0"));
         assert_eq!(attr(&ev, "platform_designation"), Some("PREDATOR"));
         assert_eq!(attr(&ev, "hostility"), Some("Friend"));

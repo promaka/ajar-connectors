@@ -52,7 +52,7 @@ fn event_satisfies_core_content_contract() {
     assert!(!ev.source_id.is_empty());
     assert_eq!(ev.entity_type, "sapient:track");
     assert!(is_canonical(&ev.attributes), "attributes must be canonical");
-    assert!(is_canonical(&ev.metadata), "metadata must be canonical");
+    assert!(ev.metadata.is_empty(), "every field is an attribute");
 }
 
 #[test]
@@ -61,10 +61,10 @@ fn native_identity_and_bytes_are_preserved() {
     let native = format!("{}:{}", support::NODE, support::OBJECT);
     assert_ne!(ev.id, native);
     assert!(
-        ev.metadata
+        ev.attributes
             .iter()
             .any(|m| m.key == "source_uid" && m.value == native),
-        "node and object ids must be preserved as source_uid metadata"
+        "node and object ids must be preserved as source_uid"
     );
     assert_eq!(ev.payload, raw, "the message is sealed verbatim");
     let loc = ev.location.as_ref().expect("geolocated against the node");

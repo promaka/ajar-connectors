@@ -77,17 +77,17 @@ fn event_satisfies_core_content_contract() {
 }
 
 #[test]
-fn native_identity_is_preserved_as_metadata_not_id() {
+fn native_identity_is_source_uid_not_id() {
     let ev = connector_event();
     assert_ne!(ev.id, UID);
     assert!(
-        ev.metadata
+        ev.attributes
             .iter()
             .any(|m| m.key == "source_uid" && m.value == UID),
-        "track UUID must be preserved as source_uid metadata"
+        "track UUID must be preserved as source_uid"
     );
     assert!(is_canonical(&ev.attributes), "attributes must be canonical");
-    assert!(is_canonical(&ev.metadata), "metadata must be canonical");
+    assert!(ev.metadata.is_empty(), "every field is an attribute");
 
     let raw = String::from_utf8_lossy(&ev.payload);
     assert!(raw.starts_with("<ns2:track>") && raw.trim_end().ends_with("</ns2:track>"));
@@ -98,7 +98,7 @@ fn native_identity_is_preserved_as_metadata_not_id() {
 
     assert_eq!(ev.policy_tags, ["class:unclassified", "policy:NATO"]);
     assert!(ev
-        .metadata
+        .attributes
         .iter()
         .any(|m| m.key == "nits_classification" && m.value == "NATO UNCLASSIFIED"));
 }

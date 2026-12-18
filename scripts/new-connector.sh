@@ -133,9 +133,9 @@ cat > "$dir/src/$snake.rs" <<EOF
 //! and the tests with your format, and keep the rules the tests pin down:
 //!
 //! - the raw frame is sealed verbatim in \`payload\`, nothing is dropped;
-//! - every decoded field becomes an attribute in canonical units, with the
-//!   native value kept in metadata;
-//! - the feed's own identifier becomes the \`source_uid\` metadata key, so each
+//! - every decoded field becomes an attribute, in canonical units where the
+//!   ontology declares one, and Core sorts them;
+//! - the feed's own identifier becomes the \`source_uid\` attribute, so each
 //!   platform stays its own track;
 //! - malformed, truncated or hostile input is a typed error, never a panic.
 
@@ -241,16 +241,16 @@ impl ${pascal}Parser {
             .new_id()
             .now()
             // A location always carries an altitude. When the frame has none,
-            // say so in metadata rather than let 0 m pass as a measurement.
+            // say so rather than let 0 m pass as a measurement.
             .location(record.lat, record.lon, record.alt_m.unwrap_or(0.0))
             // The raw frame rides inside the signed event, verbatim.
             .payload(raw.to_vec())
             // The feed's own identifier keeps each platform its own track. This
             // format has none, so the connector's identity stands in; replace
             // it with the native id (tail number, track number, MMSI, ...).
-            .metadata("source_uid", &self.source_id);
+            .attribute("source_uid", &self.source_id);
         if record.alt_m.is_none() {
-            builder = builder.metadata("altitude_known", "false");
+            builder = builder.attribute("altitude_known", "false");
         }
         // Hostility is asserted by the operator, never invented here.
         if let Some(h) = self.enrichment.hostility.as_deref() {
@@ -286,14 +286,6 @@ mod tests {
             .map(|a| a.value.as_str())
     }
 
-    fn metadata<'a>(event: &'a Event, key: &str) -> Option<&'a str> {
-        event
-            .metadata
-            .iter()
-            .find(|m| m.key == key)
-            .map(|m| m.value.as_str())
-    }
-
     #[test]
     fn a_good_frame_becomes_one_event_at_its_position() {
         let events = parser().parse(b"51.5074,-0.1278,35").unwrap();
@@ -315,15 +307,16 @@ mod tests {
     #[test]
     fn the_feed_identity_is_the_source_uid() {
         let events = parser().parse(b"1,2").unwrap();
-        assert_eq!(metadata(&events[0], "source_uid"), Some("test-1"));
+        assert_eq!(attribute(&events[0], "source_uid"), Some("test-1"));
+        assert!(events[0].metadata.is_empty(), "every field is an attribute");
     }
 
     #[test]
     fn a_missing_altitude_is_declared_not_invented() {
         let without = parser().parse(b"1,2").unwrap();
-        assert_eq!(metadata(&without[0], "altitude_known"), Some("false"));
+        assert_eq!(attribute(&without[0], "altitude_known"), Some("false"));
         let with = parser().parse(b"1,2,30").unwrap();
-        assert_eq!(metadata(&with[0], "altitude_known"), None);
+        assert_eq!(attribute(&with[0], "altitude_known"), None);
     }
 
     #[test]

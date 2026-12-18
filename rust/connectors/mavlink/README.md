@@ -81,7 +81,10 @@ From the vehicle's cached state, on every event once known:
 MAVLink "unknown" sentinels (all-ones, `-1`, `INT16_MAX` for temperature, `0`
 for the GPS accuracy extensions) leave the attribute absent.
 
-| Metadata | Content |
+Also sent as attributes. Core governs the ones the site's ontology declares
+and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
+
+| Attribute | Content |
 |---|---|
 | `source_uid` | System id |
 | `mav_sysid` | System id |
@@ -151,7 +154,7 @@ the drop. A frame that fails its CRC is not carried.
 ## Conformance
 
 `cargo test` checks that events meet Core's content contract (UUIDv7 id,
-RFC 3339 timestamp, sorted metadata) and that the seal verifies under the
+RFC 3339 timestamp, sorted attributes, no metadata) and that the seal verifies under the
 published contract key. The decode is checked against CRC-correct MAVLink 1
 GLOBAL_POSITION_INT and HEARTBEAT frames, the HEARTBEAT pinned byte for byte
 with the synthetic feed. Property tests run 4096 cases each of arbitrary bytes

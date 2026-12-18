@@ -9,6 +9,35 @@ CONTRIBUTING.md, "Releases").
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
+### Changed
+
+- Every field is sent as an attribute and none as metadata, under the names
+  it had. Core governs the attributes the site's ontology declares and keeps
+  the rest as metadata, so a field the ontology later declares is governed
+  with no connector release. A site on Core 0.1.31 or earlier with
+  `AJAR_ONTOLOGY_MODE=strict` refuses events with undeclared attributes.
+- An event with more than 64 fields, or a value over 4,096 bytes, is dropped,
+  logged and counted in `connector_over_limit_total`, since Core would refuse it
+  when a site relays it.
+- A detection sends at most 32 repeated fields (`classification_<i>`,
+  `info_<type>`, `signal_<i>_*`, `file_<i>_url`), and a registration at most
+  32 `capability_<i>`, so a report with many of them stays inside that limit.
+  `fields_omitted` says how many were left out, `sapient_capped_total` counts
+  the events, and the sealed message still carries them all.
+
+### Fixed
+
+- A message with two info entries, statuses or node sub types of the same
+  type is published, the second and later numbered (`info_note_2`), where it
+  was refused whole.
+
+### Removed
+
+- The warning for an attribute the ontology does not declare, and the
+  `connector_ungoverned_total` metric. An unknown entity type is still logged.
+
 ## [0.6.7] - 2026-11-02
 
 ### Changed

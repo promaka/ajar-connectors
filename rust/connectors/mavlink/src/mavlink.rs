@@ -323,11 +323,11 @@ impl MavParser {
             .new_id()
             .location(p.lat, p.lon, p.alt_m)
             .payload(p.raw)
-            .metadata("source_uid", p.sysid.to_string())
-            .metadata("mav_sysid", p.sysid.to_string())
+            .attribute("source_uid", p.sysid.to_string())
+            .attribute("mav_sysid", p.sysid.to_string())
             .identity("MAVLink", p.sysid.to_string());
         if p.truncated {
-            b = b.metadata("payload_truncated", "true");
+            b = b.attribute("payload_truncated", "true");
         }
         if let Some(aff) = self.enrichment.hostility.as_deref() {
             b = b.attribute("hostility", aff);
@@ -380,7 +380,7 @@ impl MavParser {
             attr!("angle_accuracy", s.gps_hdg_acc_deg.map(f2));
         }
         if let Some(cm) = s.custom_mode {
-            b = b.metadata("custom_mode", cm.to_string());
+            b = b.attribute("custom_mode", cm.to_string());
         }
         b
     }
@@ -488,13 +488,6 @@ mod tests {
             .map(|a| a.value.as_str())
     }
 
-    fn meta_of<'a>(ev: &'a Event, k: &str) -> Option<&'a str> {
-        ev.metadata
-            .iter()
-            .find(|m| m.key == k)
-            .map(|m| m.value.as_str())
-    }
-
     #[test]
     fn decodes_position_altitude_speed_heading() {
         let p = parser().parse_frame(&bytes(GPI)).unwrap().unwrap();
@@ -509,8 +502,8 @@ mod tests {
     fn sysid_is_source_uid() {
         let pos = parser().parse_frame(&bytes(GPI)).unwrap().unwrap();
         let ev = parser().to_event_at(pos, OBSERVED).unwrap();
-        assert_eq!(meta_of(&ev, "source_uid"), Some("1"));
-        assert_eq!(meta_of(&ev, "mav_sysid"), Some("1"));
+        assert_eq!(attr_of(&ev, "source_uid"), Some("1"));
+        assert_eq!(attr_of(&ev, "mav_sysid"), Some("1"));
     }
 
     #[test]
@@ -746,7 +739,7 @@ mod tests {
         assert_eq!(pos.state.custom_mode, Some(4));
         let ev = p.to_event_at(pos, OBSERVED).unwrap();
         assert_eq!(attr_of(&ev, "mode"), Some("auto"));
-        assert_eq!(meta_of(&ev, "custom_mode"), Some("4"));
+        assert_eq!(attr_of(&ev, "custom_mode"), Some("4"));
     }
 
     #[test]
@@ -769,7 +762,6 @@ mod tests {
         let pos = p.parse_frame(&bytes(GPI)).unwrap().unwrap();
         let ev = p.to_event_at(pos, OBSERVED).unwrap();
         assert_eq!(attr_of(&ev, "hostility"), None);
-        assert_eq!(meta_of(&ev, "hostility"), None);
     }
 
     #[test]

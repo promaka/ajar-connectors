@@ -193,8 +193,7 @@ pub(super) fn decode(items: &[(Item, &[u8])]) -> ServiceReport {
 mod tests {
     use super::*;
     use crate::asterix::testutil::{
-        attr, block, cat034_north_marker, cat034_sector_crossing, fspec, meta, parser, u16b,
-        OBSERVED,
+        attr, block, cat034_north_marker, cat034_sector_crossing, fspec, parser, u16b, OBSERVED,
     };
     use std::sync::atomic::Ordering;
 
@@ -239,15 +238,15 @@ mod tests {
 
         let ev = p.service_event_at(nm, OBSERVED).unwrap();
         assert_eq!(ev.entity_type, "mim:sensor");
-        assert_eq!(meta(&ev, "source_uid"), Some("asterix:radar:25:10"));
-        assert_eq!(meta(&ev, "message_type"), Some("north-marker"));
-        assert_eq!(meta(&ev, "rotation_period_s"), Some("4.000"));
+        assert_eq!(attr(&ev, "source_uid"), Some("asterix:radar:25:10"));
+        assert_eq!(attr(&ev, "message_type"), Some("north-marker"));
+        assert_eq!(attr(&ev, "rotation_period_s"), Some("4.000"));
         assert_eq!(attr(&ev, "scan_period_s"), Some("4.000"));
         assert_eq!(attr(&ev, "update_interval_s"), Some("4.000"));
-        assert_eq!(meta(&ev, "nogo"), Some("true"));
-        assert_eq!(meta(&ev, "rdp_overload"), Some("true"));
+        assert_eq!(attr(&ev, "nogo"), Some("true"));
+        assert_eq!(attr(&ev, "rdp_overload"), Some("true"));
         assert_eq!(
-            meta(&ev, "psr_overload"),
+            attr(&ev, "psr_overload"),
             None,
             "never claimed, never stated"
         );
@@ -292,21 +291,21 @@ mod tests {
         assert_eq!(attr(&ev, "coverage_bearing_end_deg"), Some("90.000"));
         assert_eq!(attr(&ev, "detection_range_m"), Some("37040"));
         assert_eq!(attr(&ev, "update_interval_s"), Some("4.000"));
-        assert_eq!(meta(&ev, "window_range_end_nm"), Some("20.000"));
+        assert_eq!(attr(&ev, "window_range_end_nm"), Some("20.000"));
     }
 
     #[test]
-    fn jamming_strobe_window_stays_metadata() {
+    fn jamming_strobe_window_is_not_coverage() {
         let r = with_window(&[Item(10), Item(0), Item(100)], JAMMING_STROBE, &[]);
         let p = parser();
         let rep = p.parse_service_block(&block(34, &r)).unwrap().remove(0);
         assert!(rep.is_published());
         let ev = p.service_event_at(rep, OBSERVED).unwrap();
-        assert_eq!(meta(&ev, "message_type"), Some("jamming-strobe"));
-        assert_eq!(meta(&ev, "window_range_start_nm"), Some("10.000"));
-        assert_eq!(meta(&ev, "window_range_end_nm"), Some("20.000"));
-        assert_eq!(meta(&ev, "window_azimuth_start_deg"), Some("45.000"));
-        assert_eq!(meta(&ev, "window_azimuth_end_deg"), Some("90.000"));
+        assert_eq!(attr(&ev, "message_type"), Some("jamming-strobe"));
+        assert_eq!(attr(&ev, "window_range_start_nm"), Some("10.000"));
+        assert_eq!(attr(&ev, "window_range_end_nm"), Some("20.000"));
+        assert_eq!(attr(&ev, "window_azimuth_start_deg"), Some("45.000"));
+        assert_eq!(attr(&ev, "window_azimuth_end_deg"), Some("90.000"));
         for key in [
             "coverage_bearing_start_deg",
             "coverage_bearing_end_deg",
