@@ -5,7 +5,7 @@
 //! `sapient:alert`; the fusion node's own messages are counted and publish
 //! nothing. Range and bearing is geolocated against the node's last position.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -124,8 +124,8 @@ struct Node {
 const MAX_NODES: usize = 4096;
 
 /// The most repeated fields one event carries (signals, info entries, extra
-/// classifications, files, capabilities). An event has at most 24 other
-/// fields, and Core accepts 64.
+/// classifications, files, statuses, sub types, capabilities). An event has
+/// at most 24 other fields, and Core accepts 64.
 const MAX_REPEATED: usize = 32;
 
 #[derive(Default)]
@@ -387,11 +387,19 @@ impl SapientParser {
     }
 
     /// Adds the first [`MAX_REPEATED`] of `fields` and, when some are left
-    /// out, how many. The sealed message still carries them all.
+    /// out, how many. The sealed message still carries them all. A name that
+    /// repeats is numbered from the second on: `info_note`, `info_note_2`.
     fn capped(&self, mut b: EventBuilder, fields: Vec<(String, String)>) -> EventBuilder {
         let omitted = fields.len().saturating_sub(MAX_REPEATED);
+        let mut used = HashSet::new();
         for (key, value) in fields.into_iter().take(MAX_REPEATED) {
-            b = b.attribute(key, value);
+            let mut name = key.clone();
+            let mut n = 1;
+            while !used.insert(name.clone()) {
+                n += 1;
+                name = format!("{key}_{n}");
+            }
+            b = b.attribute(name, value);
         }
         if omitted > 0 {
             self.counters.capped.fetch_add(1, Ordering::Relaxed);
@@ -577,6 +585,7 @@ impl SapientParser {
         if let Some(task) = &r.active_task_id {
             b = b.attribute("active_task_id", task);
         }
+        let mut statuses = Vec::new();
         for s in &r.status {
             let kind = enum_name(
                 s.status_type
@@ -591,11 +600,12 @@ impl SapientParser {
                 "STATUS_LEVEL_",
             );
             let value = s.status_value.as_deref().unwrap_or_default();
-            b = b.attribute(
+            statuses.push((
                 format!("status_{}", kind.to_lowercase()),
                 format!("{level}: {value}"),
-            );
+            ));
         }
+        b = self.capped(b, statuses);
         if let Some(nt) = node.node_type {
             b = b.attribute("sapient_node_type", nt);
         }
@@ -660,14 +670,14 @@ impl SapientParser {
         {
             b = b.attribute("update_interval_s", fixed(interval, 1));
         }
+        let mut repeated = Vec::new();
         for sub in reg
             .node_definition
             .iter()
             .flat_map(|d| d.node_sub_type.iter())
         {
-            b = b.attribute("node_sub_type", sub);
+            repeated.push(("node_sub_type".to_string(), sub.clone()));
         }
-        let mut capabilities = Vec::new();
         for (i, c) in reg.capabilities.iter().enumerate() {
             let text = [
                 c.category.as_deref(),
@@ -680,9 +690,9 @@ impl SapientParser {
             .copied()
             .collect::<Vec<_>>()
             .join(" ");
-            capabilities.push((format!("capability_{i}"), text));
+            repeated.push((format!("capability_{i}"), text));
         }
-        b = self.capped(b, capabilities);
+        b = self.capped(b, repeated);
         if let Some(c) = reg.config_data.first() {
             if !c.manufacturer.is_empty() {
                 b = b.attribute("manufacturer", &c.manufacturer);
@@ -998,6 +1008,25 @@ mod tests {
         );
         assert_eq!(e.payload, raw);
         assert!((e.confidence - 0.9).abs() < 1e-6);
+    }
+
+    #[test]
+    fn info_entries_of_one_type_are_all_kept() {
+        let info = |value: &str| detection_report::TrackObjectInfo {
+            r#type: Some("Note".into()),
+            value: Some(value.into()),
+            error: None,
+        };
+        let raw = envelope(Content::DetectionReport(v2::DetectionReport {
+            object_id: Some("x".into()),
+            track_info: vec![info("first"), info("second")],
+            object_info: vec![info("third")],
+            ..Default::default()
+        }));
+        let e = &parser().parse(&raw).unwrap()[0];
+        assert_eq!(attribute(e, "info_note"), Some("first"));
+        assert_eq!(attribute(e, "info_note_2"), Some("second"));
+        assert_eq!(attribute(e, "info_note_3"), Some("third"));
     }
 
     #[test]

@@ -27,6 +27,12 @@ CONTRIBUTING.md, "Releases").
   `fields_omitted` says how many were left out, `sapient_capped_total` counts
   the events, and the sealed message still carries them all.
 
+### Fixed
+
+- A message with two info entries, statuses or node sub types of the same
+  type is published, the second and later numbered (`info_note_2`), where it
+  was refused whole.
+
 ### Removed
 
 - The warning for an attribute the ontology does not declare, and the

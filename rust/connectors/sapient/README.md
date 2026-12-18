@@ -102,6 +102,10 @@ A detection sends at most 32 of its repeated fields (`classification_<i>`,
 some are left out, `fields_omitted` gives the number and
 `sapient_capped_total` counts the event. The sealed message carries them all.
 
+A name that repeats in one message (two `info_<type>` of the same type, two
+`status_<type>`, two `node_sub_type`) is numbered from the second on:
+`info_note`, `info_note_2`.
+
 ## Configuration
 
 Start from [`sapient.example.toml`](sapient.example.toml).
