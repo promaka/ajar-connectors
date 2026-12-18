@@ -124,8 +124,8 @@ struct Node {
 const MAX_NODES: usize = 4096;
 
 /// The most repeated fields one event carries (signals, info entries, extra
-/// classifications, files, statuses, sub types, capabilities). An event has
-/// at most 24 other fields, and Core accepts 64.
+/// classifications, files, statuses, sub types, capabilities), so that with
+/// its other fields it stays inside the limit Core accepts.
 const MAX_REPEATED: usize = 32;
 
 #[derive(Default)]

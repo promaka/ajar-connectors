@@ -59,7 +59,7 @@ pub struct Mapping {
     #[serde(default)]
     pub values: BTreeMap<String, BTreeMap<String, String>>,
     /// Record field to a second attribute key, such as the native code beside
-    /// a translated value. Named for the event field these once went to.
+    /// a translated value.
     #[serde(default)]
     pub metadata: BTreeMap<String, String>,
 }
