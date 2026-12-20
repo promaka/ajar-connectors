@@ -40,13 +40,9 @@ lon_field = "lon"
 # The event's own confidence field, not an attribute.
 confidence_field = "confidence"
 
-# Record field = Ajar attribute key.
+# Record field = Ajar attribute key. track_id keeps each object its own track.
 [mapping.attributes]
 bearing = "course"
-
-# Record field = attribute key. track_id keeps each object its own track.
-[mapping.metadata]
-# Vendor vocabulary and native ids.
 class = "object_class"
 track_id = "source_uid"
 camera_id = "camera_id"

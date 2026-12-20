@@ -52,9 +52,7 @@ carried_by = "carried_by_alt_id"
 carried_by_standard = "carried_by_alt_id_standard"
 observed_by = "observed_by_alt_id"
 observed_by_standard = "observed_by_alt_id_standard"
-
 # Native identifiers and the receiver's own spellings, kept verbatim.
-[mapping.metadata]
 emitter_id = "emitter_id"
 truth_lat = "truth_lat"
 truth_lon = "truth_lon"

@@ -52,20 +52,14 @@ track per airframe. It is also the governed identity: `alt_id` is the address,
 | `on_ground` | `true` / `false` | field 21 |
 | `hostility` | | `default_hostility`, only when configured |
 | `alt_id`, `alt_id_standard` | | ICAO address, `ICAO24` |
+| `source_uid`, `icao` | | ICAO address |
+| `speed_kn` | | native ground speed |
+| `vertical_rate_ftmin` | | native vertical rate |
+| `altitude_ft` | | native altitude |
+| `payload_truncated` | | `true` when carried lines were dropped, see Behaviour |
 
 Location is the reported latitude and longitude, with the barometric altitude
 in metres. Units follow [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
-
-Also sent as attributes. Core governs the ones the site's ontology declares
-and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
-
-| Attribute | Content |
-|---|---|
-| `source_uid`, `icao` | ICAO address |
-| `speed_kn` | native ground speed |
-| `vertical_rate_ftmin` | native vertical rate |
-| `altitude_ft` | native altitude |
-| `payload_truncated` | `true` when carried lines were dropped, see Behaviour |
 
 The payload is every `MSG` line received for the aircraft since its last event,
 ending with the position line, joined by `\n`.

@@ -59,17 +59,11 @@ absolute time.
 | `callsign` | text | Cached static data |
 | `alt_id`, `alt_id_standard` | see Identity | |
 | `hostility` | as configured | Only with `default_hostility` |
-
-Also sent as attributes. Core governs the ones the site's ontology declares
-and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
-
-| Attribute | Content |
-|---|---|
-| `source_uid` | MMSI |
-| `mmsi` | MMSI in nine digits, when it is 1 to 999999999 |
-| `speed_kn` | Native speed over ground in knots |
-| `imo` | IMO number from type 5, when known |
-| `payload_truncated` | `true` when carried sentences were dropped over the cap |
+| `source_uid` | | MMSI |
+| `mmsi` | | MMSI in nine digits, when it is 1 to 999999999 |
+| `speed_kn` | | Native speed over ground in knots |
+| `imo` | | IMO number from type 5, when known |
+| `payload_truncated` | | `true` when carried sentences were dropped over the cap |
 
 Payload: every raw sentence received for the MMSI since its last event,
 newline-joined, ending with the position report's own sentence or fragments.
@@ -89,17 +83,12 @@ set only as described under Behaviour.
 | `course` | degrees | Target course, only when flagged true (`T`) |
 | `callsign` | text | The label the radar operator gave the target |
 | `hostility` | as configured | Only with `default_hostility` |
-
-Also sent as attributes:
-
-| Attribute | Content |
-|---|---|
-| `source_uid` | `arpa-<number>` |
-| `target_number` | Target number as the radar reports it |
-| `range_m` | Range from the observer in metres |
-| `bearing_deg` | Bearing in degrees, true or relative as the sentence flags it |
-| `cpa_m` | Closest point of approach in metres |
-| `tcpa_min` | Time to closest point of approach in minutes |
+| `source_uid` | | `arpa-<number>` |
+| `target_number` | | Target number as the radar reports it |
+| `range_m` | | Range from the observer in metres |
+| `bearing_deg` | | Bearing in degrees, true or relative as the sentence flags it |
+| `cpa_m` | | Closest point of approach in metres |
+| `tcpa_min` | | Time to closest point of approach in minutes |
 
 TTM distance and speed are converted by the sentence's units field: `N`
 (nautical miles and knots, also the default), `K` (km and km/h), `S` (statute

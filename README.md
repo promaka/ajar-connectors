@@ -146,8 +146,8 @@ event = (EventBuilder("acme-radar-1", "mim:aircraft")   # source_id, entity type
          .new_id()                                       # fresh UUIDv7
          .now()                                          # RFC 3339 timestamp
          .location(25.27, 51.52, 10600.0)                # lat, lon, metres
-         .attribute("speed", "231.50")                   # governed, m/s
-         .metadata("icao", "4CA2D6")                     # ungoverned, native id
+         .attribute("speed", "231.50")                   # m/s
+         .attribute("source_uid", "4CA2D6")              # native id
          .payload(frame)                                 # your bytes, verbatim
          .build())
 ```
@@ -192,7 +192,7 @@ let event = EventBuilder::new("acme-radar-1", "mim:aircraft")
     .now()
     .location(25.27, 51.52, 10600.0)
     .attribute("speed", "231.50")
-    .metadata("icao", "4CA2D6")
+    .attribute("source_uid", "4CA2D6")
     .payload(frame)
     .build()?;
 

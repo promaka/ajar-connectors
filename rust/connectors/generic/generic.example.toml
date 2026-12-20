@@ -54,13 +54,10 @@ lon_field = "longitude"
 # Optional, metres.
 alt_field = "altitude_m"
 
-# Record field = Ajar attribute key.
+# Record field = Ajar attribute key, or a list of keys to send it under each.
 [mapping.attributes]
 heading = "heading"
 speed = "speed"
-
-# Record field = attribute key, for a field also mapped above or a native id.
-[mapping.metadata]
 sensor_id = "sensor_id"
 
 # CSV variant, replacing the [mapping] above:
@@ -73,5 +70,5 @@ sensor_id = "sensor_id"
 # timestamp_format = "epoch-seconds"
 # lat_field = "latitude"
 # lon_field = "longitude"
-# [mapping.metadata]
+# [mapping.attributes]
 # sensor_id = "sensor_id"

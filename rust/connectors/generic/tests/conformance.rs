@@ -19,7 +19,6 @@ lat_field = "lat"
 lon_field = "lon"
 [mapping.attributes]
 heading = "heading"
-[mapping.metadata]
 device = "device_id"
 "#;
 

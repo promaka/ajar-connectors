@@ -18,9 +18,10 @@ CONTRIBUTING.md, "Releases").
   the rest as metadata, so a field the ontology later declares is governed
   with no connector release. A site on Core 0.1.31 or earlier with
   `AJAR_ONTOLOGY_MODE=strict` refuses events with undeclared attributes.
-- `[mapping.metadata]` entries are sent as attributes. The table keeps its
-  name, and existing configs load unchanged. A key named in both it and
-  `[mapping.attributes]` is refused at startup.
+- `[mapping.metadata]` is removed, and a config that has it is refused. Move
+  its entries into `[mapping.attributes]`. A record field can be sent under
+  several keys by giving it a list: `affiliation = ["hostility", "affiliation_code"]`.
+  Two fields mapped to the same key are refused at startup.
 - The startup check no longer refuses an attribute key the ontology does not
   declare. An unknown entity type or a value outside a vocabulary is still
   refused.

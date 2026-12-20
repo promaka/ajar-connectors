@@ -54,7 +54,7 @@ Identity, first match:
 Scoping the track number by category and SAC/SIC keeps two radars' track 7,
 or one site's CAT010 and CAT062 track 7, apart.
 
-| Attribute | Unit | CAT010 | CAT021 | CAT048 | CAT062 |
+| Attribute | Unit or content | CAT010 | CAT021 | CAT048 | CAT062 |
 |---|---|---|---|---|---|
 | `speed` | m/s | I010/200 or /202 | I021/160 | I048/200 | I062/185 |
 | `course` | deg | I010/200 or /202 | I021/160 | I048/200 | I062/185 |
@@ -67,12 +67,20 @@ or one site's CAT010 and CAT062 track 7, apart.
 | `environment` | | `cat010_domain` | | | |
 | `hostility` | | `default_hostility` | same | same | same |
 | `alt_id`, `alt_id_standard` | | see identity | | | |
+| `source_uid` | see identity | | | | |
+| `asterix_category` | 10, 21, 48 or 62 | | | | |
+| `speed_kn`, `vertical_rate_ftmin`, `altitude_ft` | native values | | | | |
+| `time_of_day_s` | seconds since UTC midnight (I010/140, I048/140, I062/070) | | | | |
+| `range_nm`, `azimuth_deg` | CAT048 or CAT010 polar position, when not geolocated | | | | |
+| `x_m`, `y_m` | CAT010 Cartesian offset east and north, when not geolocated | | | | |
+| `position_sd_x_m`, `position_sd_y_m` | per-axis position sigma | | | | |
+| `report_type` | I010/020 sensor technique, e.g. `psr`, `ads-b` | | | | |
+| `vehicle_fleet` | I010/300, e.g. `fire`, `tug` | | | | |
+| `target_length_m`, `target_width_m`, `target_orientation_deg` | I010/270 | | | | |
+| `emitter_category` | I021/020, e.g. `heavy`, `uav` | | | | |
 
-The vendored ontology declares `squawk` on `mim:aircraft` and `environment`
-on `mim:object`; on another type Core keeps them as metadata. The accuracy
-attributes are the root sum square of the
-per-axis sigmas. A sum of zero means the sender left the field blank, and no
-attribute is emitted. `position_accuracy_v_m` needs an altitude on the event.
+The accuracy attributes are the root sum square of the per-axis sigmas. A sum
+of zero means the sender left the field blank, and no attribute is emitted. `position_accuracy_v_m` needs an altitude on the event.
 
 Location is WGS-84, with the altitude in metres:
 
@@ -84,23 +92,6 @@ Location is WGS-84, with the altitude in metres:
 | CAT062 | I062/105 | I062/136 |
 
 An event without an absolute position carries no location, see Behaviour.
-
-Also sent as attributes. Core governs the ones the site's ontology declares
-and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
-
-| Attribute | Content |
-|---|---|
-| `source_uid` | see identity |
-| `asterix_category` | 10, 21, 48 or 62 |
-| `speed_kn`, `vertical_rate_ftmin`, `altitude_ft` | native values |
-| `time_of_day_s` | seconds since UTC midnight (I010/140, I048/140, I062/070) |
-| `range_nm`, `azimuth_deg` | CAT048 or CAT010 polar position, when not geolocated |
-| `x_m`, `y_m` | CAT010 Cartesian offset east and north, when not geolocated |
-| `position_sd_x_m`, `position_sd_y_m` | per-axis position sigma |
-| `report_type` | I010/020 sensor technique, e.g. `psr`, `ads-b` |
-| `vehicle_fleet` | I010/300, e.g. `fire`, `tug` |
-| `target_length_m`, `target_width_m`, `target_orientation_deg` | I010/270 |
-| `emitter_category` | I021/020, e.g. `heavy`, `uav` |
 
 The payload is the record's bytes, from its FSPEC to its last item.
 
@@ -119,22 +110,16 @@ site, else none.
 | `coverage_bearing_start_deg`, `coverage_bearing_end_deg` | deg | I034/100 azimuths, north marker only |
 | `detection_range_m` | m | I034/100 end range, north marker only |
 | `hostility` | | `default_hostility` |
+| `asterix_category` | | 34 |
+| `message_type` | | `north-marker`, `jamming-strobe`, `ssr-jamming-strobe`, `mode-s-jamming-strobe` |
+| `time_of_day_s` | | I034/030 |
+| `rotation_period_s` | | I034/041 |
+| `sector` | | I034/020, 360/256 deg each |
+| `window_range_start_nm`, `window_range_end_nm`, `window_azimuth_start_deg`, `window_azimuth_end_deg` | | I034/100 |
+| `nogo`, `rdp_overload`, `xmt_overload`, `monitoring_disconnected`, `time_source_invalid`, `psr_overload`, `ssr_overload`, `mds_overload` | | the radar's last reported I034/050 status, each once reported |
 
-Core keeps these as metadata when the configured entity type does not declare
-them. On a jamming strobe, I034/100 is the jammed sector, not coverage, so
+On a jamming strobe, I034/100 is the jammed sector, not coverage, so
 only the `window_*` attributes below carry it.
-
-Also sent as attributes:
-
-| Attribute | Content |
-|---|---|
-| `asterix_category` | 34 |
-| `message_type` | `north-marker`, `jamming-strobe`, `ssr-jamming-strobe`, `mode-s-jamming-strobe` |
-| `time_of_day_s` | I034/030 |
-| `rotation_period_s` | I034/041 |
-| `sector` | I034/020, 360/256 deg each |
-| `window_range_start_nm`, `window_range_end_nm`, `window_azimuth_start_deg`, `window_azimuth_end_deg` | I034/100 |
-| `nogo`, `rdp_overload`, `xmt_overload`, `monitoring_disconnected`, `time_source_invalid`, `psr_overload`, `ssr_overload`, `mds_overload` | the radar's last reported I034/050 status, each once reported |
 
 The payload is the CAT034 record's bytes.
 

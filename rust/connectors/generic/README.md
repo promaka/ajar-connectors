@@ -47,14 +47,9 @@ record or has no entry.
 | location | `lat_field`, `lon_field` in degrees and `alt_field` in metres, only when both lat and lon are present in the record |
 | confidence | `confidence_field`: a value above 1 is read as a percentage (87 becomes 0.87), then clamped to 0 to 1; 0 when unset or absent |
 | attributes | each `[mapping.attributes]` entry whose record field is present, translated by its `[mapping.values]` table when it has one, plus `hostility` from `default_hostility` |
-| more attributes | each `[mapping.metadata]` entry whose record field is present |
 
 Values pass through as text with no unit conversion. A mapped attribute must
 already be in the unit the ontology declares for it.
-
-Every mapped field is sent as an attribute. Core governs the ones the site's
-ontology declares and keeps the rest as metadata; see
-[`../ATTRIBUTES.md`](../ATTRIBUTES.md).
 
 Identity: map the feed's native id to the `source_uid` key, so Core
 keeps each object its own track. A governed identity is set by mapping fields
@@ -87,9 +82,8 @@ The connector config and the `[mapping]` block share one file. Three examples:
 | `lat_field`, `lon_field` | none | Record fields with WGS-84 degrees |
 | `alt_field` | none | Record field with altitude in metres |
 | `confidence_field` | none | Record field with a detection or track confidence |
-| `[mapping.attributes]` | empty | `record_field = "attribute_key"` |
+| `[mapping.attributes]` | empty | `record_field = "attribute_key"`, or a list of keys |
 | `[mapping.values.<attribute_key>]` | none | `record_value = "attribute_value"`, for a mapped attribute |
-| `[mapping.metadata]` | empty | `record_field = "attribute_key"`, see Two tables |
 
 `default_hostility` (default none) adds a `hostility` attribute to every event.
 
@@ -114,18 +108,15 @@ entity type skips the check and must be registered with Core first.
 A `[mapping.values.<attribute_key>]` table turns a feed's own codes into the
 attribute's vocabulary, for example affiliation codes into `hostility` values.
 A record value missing from the table emits no attribute, and the record is
-still published. Map the same field into `[mapping.metadata]` as well to keep
-the native code on the event. Every value in a table is checked against the
-ontology at startup.
+still published. Give the field a list of keys to keep the native code on the
+event as well: `affiliation = ["hostility", "affiliation_code"]`. Every value
+in a table is checked against the ontology at startup.
 
-### Two tables
+### Limits on a mapping
 
-Both `[mapping.attributes]` and `[mapping.metadata]` send attributes, and Core
-decides which are governed. The second table keeps its name so that existing
-configs load. It exists so one record field can be mapped twice, for example a
-code translated by a value table and the same code as sent. A key named in
-both tables is refused at startup. An event is limited to 64 fields. A
-record's confidence goes in `confidence_field`, not in either table.
+Two record fields mapped to the same attribute key are refused at startup. An
+event is limited to 64 fields. A record's confidence goes in
+`confidence_field`, not in `[mapping.attributes]`.
 
 ### Unmapped fields
 

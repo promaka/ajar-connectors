@@ -62,21 +62,15 @@ is not finite or out of range falls back to receipt time.
 | `heading` | degrees, one decimal, 0 to 360 | yaw (Psi) |
 | `vertical_rate` | m/s, two decimals, climb positive | the down velocity, negated |
 | `hostility` | MIM `HostilityCodeType` | `default_hostility`, only when configured |
+| `source_uid` | | as above |
+| `cucs_id` | | the CUCS id from the message |
+| `altitude_type` | | `pressure`, `baro`, `agl`, `wgs84` or `unknown` |
+| `roll_deg`, `pitch_deg` | | attitude, degrees, two decimals |
+| `magnetic_variation_deg` | | degrees, three decimals |
+| `timestamp_s` | | the native Time Stamp, seconds, three decimals |
 
 `heading` is where the airframe points, `course` is its track over the
 ground; they are not interchangeable.
-
-Also sent as attributes. Core governs the ones the site's ontology declares
-and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
-
-| Attribute | Content |
-|---|---|
-| `source_uid` | as above |
-| `cucs_id` | the CUCS id from the message |
-| `altitude_type` | `pressure`, `baro`, `agl`, `wgs84` or `unknown` |
-| `roll_deg`, `pitch_deg` | attitude, degrees, two decimals |
-| `magnetic_variation_deg` | degrees, three decimals |
-| `timestamp_s` | the native Time Stamp, seconds, three decimals |
 
 **Payload.** The whole message, wrapper and checksum included, verbatim. A
 frame with two #101 messages yields two events, each carrying its own message.

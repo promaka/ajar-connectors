@@ -64,8 +64,7 @@ neither is converted.
 
 `j` and `k` are the exercise codes and are passed through as such, so an
 exercise track does not reach a picture as a real threat. The values are
-case-sensitive MIM 5.3 terms. A site whose ontology does not declare
-`hostility` keeps it as metadata.
+case-sensitive MIM 5.3 terms.
 
 **Location**: `lat`/`lon` in WGS-84 degrees and `hae` in metres. **Timestamp**:
 the event `time`, which must be RFC 3339. **Confidence**: from `<confidence>`,

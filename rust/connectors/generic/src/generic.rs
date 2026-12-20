@@ -146,21 +146,18 @@ impl GenericParser {
             b = b.attribute("hostility", aff.clone());
         }
 
-        for (src, key) in &m.attributes {
+        for (src, keys) in &m.attributes {
             let Some(raw) = rec.get(src) else {
                 continue;
             };
-            let value = match m.values.get(key) {
-                Some(table) => table.get(raw.as_ref()).map(String::as_str),
-                None => Some(raw.as_ref()),
-            };
-            if let Some(value) = value {
-                b = b.attribute(key.as_str(), value);
-            }
-        }
-        for (src, key) in &m.metadata {
-            if let Some(v) = rec.get(src) {
-                b = b.attribute(key.as_str(), v.as_ref());
+            for key in keys.as_slice() {
+                let value = match m.values.get(key) {
+                    Some(table) => table.get(raw.as_ref()).map(String::as_str),
+                    None => Some(raw.as_ref()),
+                };
+                if let Some(value) = value {
+                    b = b.attribute(key.as_str(), value);
+                }
             }
         }
 
@@ -207,7 +204,7 @@ fn to_rfc3339(raw: &str, format: TimestampFormat) -> Result<String, GenericError
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mapping::Mapping;
+    use crate::mapping::{Keys, Mapping};
 
     fn mapping(toml_str: &str) -> Mapping {
         #[derive(serde::Deserialize)]
@@ -228,7 +225,6 @@ mod tests {
             lon_field = "lon"
             [mapping.attributes]
             speed = "speed"
-            [mapping.metadata]
             device = "device_id"
             "#,
         )
@@ -287,7 +283,7 @@ mod tests {
             timestamp_format = "epoch-seconds"
             lat_field = "lat"
             lon_field = "lon"
-            [mapping.metadata]
+            [mapping.attributes]
             id = "hull"
             "#,
         );
@@ -314,13 +310,11 @@ mod tests {
             [mapping.entity_types]
             AIR = "mim:aircraft"
             [mapping.attributes]
-            "/affiliation" = "hostility"
+            "/affiliation" = ["hostility", "affiliation_code"]
+            "/ref/id" = "source_uid"
             [mapping.values.hostility]
             H = "Hostile"
             F = "Friend"
-            [mapping.metadata]
-            "/ref/id" = "source_uid"
-            "/affiliation" = "affiliation_code"
             "#,
         )
     }
@@ -408,9 +402,10 @@ mod tests {
     }
 
     #[test]
-    fn a_key_in_both_tables_is_refused() {
+    fn two_fields_mapped_to_one_key_are_refused() {
         let mut m = track_mapping();
-        m.metadata.insert("/other".into(), "hostility".into());
+        m.attributes
+            .insert("/other".into(), Keys::One("hostility".into()));
         let err = m.validate().unwrap_err().to_string();
         assert!(err.contains("\"hostility\""), "{err}");
     }

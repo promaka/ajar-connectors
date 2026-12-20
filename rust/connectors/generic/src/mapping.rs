@@ -53,15 +53,28 @@ pub struct Mapping {
     /// Metres.
     #[serde(default)]
     pub alt_field: Option<String>,
-    /// Record field to attribute key.
     #[serde(default)]
-    pub attributes: BTreeMap<String, String>,
+    pub attributes: BTreeMap<String, Keys>,
     #[serde(default)]
     pub values: BTreeMap<String, BTreeMap<String, String>>,
-    /// Record field to a second attribute key, such as the native code beside
-    /// a translated value.
-    #[serde(default)]
-    pub metadata: BTreeMap<String, String>,
+}
+
+/// The attribute key a record field becomes, or several, such as a value
+/// table's translation beside the code as sent.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum Keys {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl Keys {
+    pub fn as_slice(&self) -> &[String] {
+        match self {
+            Keys::One(key) => std::slice::from_ref(key),
+            Keys::Many(keys) => keys,
+        }
+    }
 }
 
 fn default_delimiter() -> String {
@@ -93,12 +106,14 @@ impl Mapping {
         if self.entity_type_field.is_some() && self.entity_types.is_empty() {
             anyhow::bail!("mapping.entity_type_field needs a [mapping.entity_types] table");
         }
-        let mapped: BTreeSet<&str> = self.attributes.values().map(String::as_str).collect();
+        let mut mapped = BTreeSet::new();
+        for key in self.attributes.values().flat_map(Keys::as_slice) {
+            if !mapped.insert(key.as_str()) {
+                anyhow::bail!("[mapping.attributes] maps two fields to {key:?}");
+            }
+        }
         if let Some(key) = self.values.keys().find(|k| !mapped.contains(k.as_str())) {
             anyhow::bail!("[mapping.values.{key}] names no attribute in [mapping.attributes]");
-        }
-        if let Some(key) = self.metadata.values().find(|k| mapped.contains(k.as_str())) {
-            anyhow::bail!("{key:?} is a key in both [mapping.attributes] and [mapping.metadata]");
         }
         if self.format == Format::Csv {
             let pointer = [
@@ -112,7 +127,6 @@ impl Mapping {
             .into_iter()
             .flatten()
             .chain(self.attributes.keys())
-            .chain(self.metadata.keys())
             .find(|f| f.starts_with('/'));
             if let Some(field) = pointer {
                 anyhow::bail!("JSON pointer {field:?} in a CSV mapping");

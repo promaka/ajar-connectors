@@ -77,19 +77,13 @@ From the vehicle's cached state, on every event once known:
 | `gps_satellites` | count | GPS_RAW_INT |
 | `gps_hdop` | dimensionless | GPS_RAW_INT `eph` / 100 |
 | `hostility` | as configured | Only with `default_hostility` |
+| `source_uid` | | System id |
+| `mav_sysid` | | System id |
+| `custom_mode` | | Autopilot-specific mode number, when the HEARTBEAT custom-mode flag is set. ArduPilot and PX4 number modes differently |
+| `payload_truncated` | | `true` when carried frames were dropped over the cap |
 
 MAVLink "unknown" sentinels (all-ones, `-1`, `INT16_MAX` for temperature, `0`
 for the GPS accuracy extensions) leave the attribute absent.
-
-Also sent as attributes. Core governs the ones the site's ontology declares
-and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
-
-| Attribute | Content |
-|---|---|
-| `source_uid` | System id |
-| `mav_sysid` | System id |
-| `custom_mode` | Autopilot-specific mode number, when the HEARTBEAT custom-mode flag is set. ArduPilot and PX4 number modes differently |
-| `payload_truncated` | `true` when carried frames were dropped over the cap |
 
 Payload: every frame received from the system id since its last event,
 concatenated, ending with the position frame. Frames self-delimit by their

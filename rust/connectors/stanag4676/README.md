@@ -63,6 +63,17 @@ time.
 | `hostility` | MIM `HostilityCodeType` | STANAG 1241 identity, see below |
 | `environment` | `AIR`, `LAND`, `SURFACE`, `SUBSURFACE`, `SPACE`, `UNKNOWN` | STANAG 1241 environment |
 | `alt_id`, `alt_id_standard` | text | track UUID, `STANAG4676` |
+| `source_uid` | | track UUID |
+| `identity` | | the STANAG 1241 identity, verbatim |
+| `object_class` | | APP-6 code from `objectClass/code` |
+| `track_status` | | `new`, `update`, `coast`, `drop`, `truth` or `unknown` from `INITIATING`, `MAINTAINING`, `SEARCHING`, `TERMINATED`, `GROUND_TRUTH` or anything else |
+| `s4676_status` | | the segment status, verbatim |
+| `rel_time` | | the point's native `relTime` |
+| `vel_lat_dps`, `vel_lon_dps` | | native WGS-84 velocity, degrees per second |
+| `nits_version` | | `nitsVersion` |
+| `nits_classification`, `nits_policy_identifier` | | the STANAG 4774 label, verbatim |
+| `environment_source` | | unrecognised environment token |
+| `coordinate_system`, `position_raw` | | non-WGS-84 `cs` and position values |
 
 Speed, course and vertical rate need a WGS-84 position and velocity.
 
@@ -81,29 +92,7 @@ Speed, course and vertical rate need a WGS-84 position and velocity.
 missile, a balloon or a bird, so the type stays `mim:object` and the domain
 rides as the `environment` attribute. STANAG 1241's `SUB-SURFACE` becomes
 `SUBSURFACE`. An absent environment is `UNKNOWN`. An unrecognised token is
-`UNKNOWN`, with the wire value in `environment_source`. On an
-`[entity_map]` type that does not declare `environment`, such as
-`mim:aircraft`, Core keeps the value as metadata.
-
-Also sent as attributes. Core governs the ones the site's ontology declares
-and keeps the rest as metadata; see [`../ATTRIBUTES.md`](../ATTRIBUTES.md).
-
-| Attribute | Content |
-|---|---|
-| `source_uid` | track UUID |
-| `identity` | the STANAG 1241 identity, verbatim |
-| `object_class` | APP-6 code from `objectClass/code` |
-| `track_status` | `new`, `update`, `coast`, `drop`, `truth` or `unknown` from `INITIATING`, `MAINTAINING`, `SEARCHING`, `TERMINATED`, `GROUND_TRUTH` or anything else |
-| `s4676_status` | the segment status, verbatim |
-| `rel_time` | the point's native `relTime` |
-| `vel_lat_dps`, `vel_lon_dps` | native WGS-84 velocity, degrees per second |
-| `nits_version` | `nitsVersion` |
-| `nits_classification`, `nits_policy_identifier` | the STANAG 4774 label, verbatim |
-| `environment_source` | unrecognised environment token |
-| `coordinate_system`, `position_raw` | non-WGS-84 `cs` and position values |
-
-No type in the vendored ontology declares `object_class` or `track_status`
-yet, so Core keeps them as metadata until one does.
+`UNKNOWN`, with the wire value in `environment_source`.
 
 **Policy tags.** The STANAG 4774 label becomes the policy tags Core reads.
 `NATO SECRET` gives `class:secret` and `policy:NATO`; a stated
