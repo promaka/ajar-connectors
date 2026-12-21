@@ -41,9 +41,13 @@ LAND = "mim:land-vehicle"
 
 # Record field or JSON pointer = Ajar attribute key; values must be in the declared unit.
 [mapping.attributes]
-"/affiliation" = "hostility"
+# Sent translated by the table below, and as it arrived.
+"/affiliation" = ["hostility", "affiliation_code"]
 "/position/course_deg" = "course"
 "/position/speed_mps" = "speed"
+# The native id keeps each object its own track.
+"/id" = "source_uid"
+"/name" = "track_name"
 
 # Record value = attribute value; a value not listed emits no attribute.
 [mapping.values.hostility]
@@ -51,9 +55,3 @@ F = "Friend"
 H = "Hostile"
 N = "Neutral"
 U = "Unknown"
-
-# Record field or JSON pointer = metadata key; native identifiers go here.
-[mapping.metadata]
-"/id" = "source_uid"
-"/name" = "track_name"
-"/affiliation" = "affiliation_code"

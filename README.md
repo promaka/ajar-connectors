@@ -146,8 +146,8 @@ event = (EventBuilder("acme-radar-1", "mim:aircraft")   # source_id, entity type
          .new_id()                                       # fresh UUIDv7
          .now()                                          # RFC 3339 timestamp
          .location(25.27, 51.52, 10600.0)                # lat, lon, metres
-         .attribute("speed", "231.50")                   # governed, m/s
-         .metadata("icao", "4CA2D6")                     # ungoverned, native id
+         .attribute("speed", "231.50")                   # m/s
+         .attribute("source_uid", "4CA2D6")              # native id
          .payload(frame)                                 # your bytes, verbatim
          .build())
 ```
@@ -192,7 +192,7 @@ let event = EventBuilder::new("acme-radar-1", "mim:aircraft")
     .now()
     .location(25.27, 51.52, 10600.0)
     .attribute("speed", "231.50")
-    .metadata("icao", "4CA2D6")
+    .attribute("source_uid", "4CA2D6")
     .payload(frame)
     .build()?;
 
@@ -348,9 +348,8 @@ entity_type = "x:acme:sensor"     # agreed in section 1
 timestamp_field = "observed_at"
 lat_field = "latitude"
 lon_field = "longitude"
-[mapping.attributes]              # governed, checked against the ontology
+[mapping.attributes]              # every field is an attribute; Core sorts them
 speed = "speed"
-[mapping.metadata]                # ungoverned, native identifiers
 sensor_id = "sensor_id"
 ```
 
@@ -361,8 +360,8 @@ cargo build --release --manifest-path rust/connectors/Cargo.toml -p ajar-generic
 ./rust/connectors/target/release/ajar-generic ./generic.toml
 ```
 
-It validates the mapping against the ontology at start-up and refuses a name
-it cannot place. Then the same `heartbeat` counts as section 4, step 4: the
+It validates the mapping against the ontology at start-up and refuses an
+entity type or a fixed value it cannot place. Then the same `heartbeat` counts as section 4, step 4: the
 decode is proven locally, the delivery once section 9 gives you an endpoint.
 
 **Step 5.** Go to [section 7](#7-deploy-it).
@@ -530,12 +529,12 @@ and can restrict egress to NATS only. Pull secrets, mTLS and health probes:
 ### 7d. Health and metrics
 
 Set `AJAR_HEALTH_ADDR=0.0.0.0:9090` on any method. Gives `/healthz` and
-`/metrics` with counters for received, published, rejected and
+`/metrics` with counters for received, published, rejected, over-limit
+(`connector_over_limit_total`, events Core would refuse for their size) and
 backpressure-dropped events, the spool (`connector_spooled_total`,
 `connector_drained_total`, `connector_spool_failed_total`,
-`connector_spool_corrupt_total`, `connector_spool_dropped_segments_total`),
-`connector_ungoverned_total` (events carrying an attribute their entity type
-does not govern) and any connector-specific counters (e.g.
+`connector_spool_corrupt_total`, `connector_spool_dropped_segments_total`)
+and any connector-specific counters (e.g.
 `asterix_test_targets_total`, `ttm_non_tracking_total`).
 
 Sustained growth in `connector_spooled_total`, or in

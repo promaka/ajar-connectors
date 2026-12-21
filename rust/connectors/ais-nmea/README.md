@@ -59,14 +59,11 @@ absolute time.
 | `callsign` | text | Cached static data |
 | `alt_id`, `alt_id_standard` | see Identity | |
 | `hostility` | as configured | Only with `default_hostility` |
-
-| Metadata | Content |
-|---|---|
-| `source_uid` | MMSI |
-| `mmsi` | MMSI, also when it is 0 |
-| `speed_kn` | Native speed over ground in knots |
-| `imo` | IMO number from type 5, when known |
-| `payload_truncated` | `true` when carried sentences were dropped over the cap |
+| `source_uid` | | MMSI |
+| `mmsi` | | MMSI in nine digits, when it is 1 to 999999999 |
+| `speed_kn` | | Native speed over ground in knots |
+| `imo` | | IMO number from type 5, when known |
+| `payload_truncated` | | `true` when carried sentences were dropped over the cap |
 
 Payload: every raw sentence received for the MMSI since its last event,
 newline-joined, ending with the position report's own sentence or fragments.
@@ -86,15 +83,12 @@ set only as described under Behaviour.
 | `course` | degrees | Target course, only when flagged true (`T`) |
 | `callsign` | text | The label the radar operator gave the target |
 | `hostility` | as configured | Only with `default_hostility` |
-
-| Metadata | Content |
-|---|---|
-| `source_uid` | `arpa-<number>` |
-| `target_number` | Target number as the radar reports it |
-| `range_m` | Range from the observer in metres |
-| `bearing_deg` | Bearing in degrees, true or relative as the sentence flags it |
-| `cpa_m` | Closest point of approach in metres |
-| `tcpa_min` | Time to closest point of approach in minutes |
+| `source_uid` | | `arpa-<number>` |
+| `target_number` | | Target number as the radar reports it |
+| `range_m` | | Range from the observer in metres |
+| `bearing_deg` | | Bearing in degrees, true or relative as the sentence flags it |
+| `cpa_m` | | Closest point of approach in metres |
+| `tcpa_min` | | Time to closest point of approach in minutes |
 
 TTM distance and speed are converted by the sentence's units field: `N`
 (nautical miles and knots, also the default), `K` (km and km/h), `S` (statute
@@ -175,7 +169,7 @@ ellipsoid at radar ranges.
 A target gets no location when there is no observer, or when its bearing is
 relative (`R`). Resolving a relative bearing needs own heading, which TTM does
 not carry, and a wrong assumption would put the contact on the wrong side of
-the ship. The range and bearing still ride in metadata.
+the ship. The range and bearing are still sent.
 
 ### Non-tracking targets
 
@@ -209,7 +203,7 @@ AIS payload.
 ## Conformance
 
 `cargo test` checks that events meet Core's content contract (UUIDv7 id,
-RFC 3339 timestamp, sorted metadata) and that the seal verifies under the
+RFC 3339 timestamp, sorted attributes, no metadata) and that the seal verifies under the
 published contract key. The decode is checked against real, pyais-verified
 `!AIVDM` sentences (MMSI 227006760 and 603916439) and a captured TAG-block
 sentence from the Norwegian feed. Property tests run 4096 cases each of

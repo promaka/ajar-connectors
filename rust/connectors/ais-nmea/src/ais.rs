@@ -359,28 +359,28 @@ impl AisParser {
         let mut b = EventBuilder::new(self.source_id.clone(), "mim:vessel")
             .new_id()
             .payload(p.raw)
-            .metadata("source_uid", p.mmsi.to_string())
-            .metadata("mmsi", p.mmsi.to_string());
+            .attribute("source_uid", p.mmsi.to_string());
         // The governed MMSI is nine digits with leading zeros. An unconfigured
         // transponder sends 0 and a corrupt frame can exceed nine digits.
         if (1..=999_999_999).contains(&p.mmsi) {
-            b = b.identity("AIS", format!("{:09}", p.mmsi));
+            let mmsi = format!("{:09}", p.mmsi);
+            b = b.attribute("mmsi", mmsi.clone()).identity("AIS", mmsi);
         }
         if let (Some(lat), Some(lon)) = (p.lat, p.lon) {
             b = b.location(lat, lon, 0.0);
         }
         if let Some(imo) = p.imo {
-            b = b.metadata("imo", imo.to_string());
+            b = b.attribute("imo", imo.to_string());
         }
         if p.truncated {
-            b = b.metadata("payload_truncated", "true");
+            b = b.attribute("payload_truncated", "true");
         }
         if let Some(aff) = self.enrichment.hostility.as_deref() {
             b = b.attribute("hostility", aff);
         }
         if let Some(kn) = p.sog_kn {
             b = b.attribute("speed", format!("{:.2}", kn * KNOTS_TO_MPS));
-            b = b.metadata("speed_kn", format!("{kn:.1}"));
+            b = b.attribute("speed_kn", format!("{kn:.1}"));
         }
         if let Some(deg) = p.cog_deg {
             b = b.attribute("course", format!("{deg:.1}"));
@@ -585,13 +585,6 @@ mod tests {
             .map(|a| a.value.as_str())
     }
 
-    fn meta_of<'a>(ev: &'a Event, k: &str) -> Option<&'a str> {
-        ev.metadata
-            .iter()
-            .find(|m| m.key == k)
-            .map(|m| m.value.as_str())
-    }
-
     #[test]
     fn other_bridge_sentences_are_ignored() {
         let parser = parser();
@@ -662,12 +655,12 @@ mod tests {
         let ev = p.to_event_at(pos, OBSERVED).unwrap();
         assert_eq!(attr_of(&ev, "hostility"), Some("Neutral"));
         assert_eq!(attr_of(&ev, "speed"), Some("5.14"));
-        assert_eq!(meta_of(&ev, "speed_kn"), Some("10.0"));
+        assert_eq!(attr_of(&ev, "speed_kn"), Some("10.0"));
         assert_eq!(attr_of(&ev, "vessel_name"), Some("ARCO AVON"));
         assert_eq!(attr_of(&ev, "vessel_type"), Some("passenger"));
-        assert_eq!(meta_of(&ev, "source_uid"), Some("603916439"));
-        assert_eq!(meta_of(&ev, "mmsi"), Some("603916439"));
-        assert!(meta_of(&ev, "imo").is_some());
+        assert_eq!(attr_of(&ev, "source_uid"), Some("603916439"));
+        assert_eq!(attr_of(&ev, "mmsi"), Some("603916439"));
+        assert!(attr_of(&ev, "imo").is_some());
         assert_eq!(attr_of(&ev, "alt_id"), Some("603916439"));
         assert_eq!(attr_of(&ev, "alt_id_standard"), Some("AIS"));
     }
@@ -682,10 +675,12 @@ mod tests {
         };
         let ev = p.to_event_at(coast, OBSERVED).unwrap();
         assert_eq!(attr_of(&ev, "alt_id"), Some("002320001"));
+        assert_eq!(attr_of(&ev, "mmsi"), Some("002320001"));
         let blank = AisPosition { mmsi: 0, ..pos };
         let ev = p.to_event_at(blank, OBSERVED).unwrap();
         assert_eq!(attr_of(&ev, "alt_id"), None);
-        assert_eq!(meta_of(&ev, "mmsi"), Some("0"));
+        assert_eq!(attr_of(&ev, "mmsi"), None);
+        assert_eq!(attr_of(&ev, "source_uid"), Some("0"));
     }
 
     #[test]
@@ -694,7 +689,6 @@ mod tests {
         let pos = p.parse_sentence(T1).unwrap().unwrap();
         let ev = p.to_event_at(pos, OBSERVED).unwrap();
         assert_eq!(attr_of(&ev, "hostility"), None);
-        assert_eq!(meta_of(&ev, "hostility"), None);
     }
 
     #[test]
@@ -735,7 +729,7 @@ mod tests {
         let pos = p.parse_sentence(POS_ARCO).unwrap().unwrap();
         assert!(pos.truncated);
         let ev = p.to_event_at(pos, OBSERVED).unwrap();
-        assert_eq!(meta_of(&ev, "payload_truncated"), Some("true"));
+        assert_eq!(attr_of(&ev, "payload_truncated"), Some("true"));
         assert!(p.counters()[0].1.load(Ordering::Relaxed) >= 1);
     }
 

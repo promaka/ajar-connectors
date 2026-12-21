@@ -26,7 +26,7 @@ async fn main() -> anyhow::Result<()> {
 
     let mapping = Mapping::load(&path).with_context(|| format!("loading mapping from {path}"))?;
 
-    // Refuse to start on a mapping whose events Core would reject or quarantine.
+    // Refuse to start on a mapping whose events Core would refuse or not govern.
     for declared in mapping.declared(cfg.default_hostility.as_deref()) {
         ajar_connector_common::ontology::enforce(&declared)?;
     }

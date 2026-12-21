@@ -8,8 +8,8 @@
 use std::collections::HashMap;
 
 use ajar_connector::{BuildError, Event, EventBuilder};
+use ajar_connector_common::GovernedIdentity;
 use ajar_connector_common::{Enrichment, FrameParser, ParseError};
-use ajar_connector_common::{GovernedAttribute, GovernedIdentity};
 use quick_xml::events::Event as XmlEvent;
 use quick_xml::Reader;
 use time::format_description::well_known::Rfc3339;
@@ -223,17 +223,17 @@ impl S4676Parser {
                 None => b = b.now(),
             }
             if let Some(uid) = &track.uid {
-                b = b.metadata("source_uid", uid.clone());
+                b = b.attribute("source_uid", uid.clone());
                 b = b.identity("STANAG4676", uid.clone());
             }
             // The STANAG 4774 label becomes the policy tags Core reads, e.g.
             // `NATO SECRET` under policy `NATO` gives `class:secret` and
             // `policy:NATO`; an unknown spelling is stamped at the top level.
             if let Some(pid) = &msg.policy_id {
-                b = b.metadata("nits_policy_identifier", pid.clone());
+                b = b.attribute("nits_policy_identifier", pid.clone());
             }
             if let Some(cls) = &msg.classification {
-                b = b.metadata("nits_classification", cls.clone());
+                b = b.attribute("nits_classification", cls.clone());
                 let tags = ajar_connector_common::marking::wire_classification(
                     cls,
                     msg.policy_id.as_deref(),
@@ -243,29 +243,27 @@ impl S4676Parser {
                 }
             }
             if let Some(v) = &msg.nits_version {
-                b = b.metadata("nits_version", v.clone());
+                b = b.attribute("nits_version", v.clone());
             }
             if let Some(id) = &track.identity {
-                b = b.metadata("identity", id.clone());
+                b = b.attribute("identity", id.clone());
             }
-            // Governed only on the untyped class, so on an operator's typed
-            // override the domain lands in metadata.
             let env_code = environment_code(track.environment.as_deref());
-            b = b.governed(&entity, "environment", env_code);
+            b = b.attribute("environment", env_code);
             if let Some(wire) = &track.environment {
                 if env_code == "UNKNOWN" && wire != "UNKNOWN" {
-                    b = b.metadata("environment_source", wire.clone());
+                    b = b.attribute("environment_source", wire.clone());
                 }
             }
             if let Some(oc) = &track.object_class {
-                b = b.governed(&entity, "object_class", oc.clone());
+                b = b.attribute("object_class", oc.clone());
             }
             if let Some(st) = &p.status {
-                b = b.governed(&entity, "track_status", normalize_status(st));
-                b = b.metadata("s4676_status", st.clone());
+                b = b.attribute("track_status", normalize_status(st));
+                b = b.attribute("s4676_status", st.clone());
             }
             if let Some(rt) = p.rel_time {
-                b = b.metadata("rel_time", rt.to_string());
+                b = b.attribute("rel_time", rt.to_string());
             }
 
             out.push(apply_kinematics(b, p).build()?);
@@ -340,18 +338,18 @@ fn prefer_wgs(
 }
 
 /// A WGS-84 point becomes a location, speed and course. Any other coordinate
-/// system goes to metadata unprojected.
+/// system is emitted unprojected.
 fn apply_kinematics(mut b: EventBuilder, p: &PointCtx) -> EventBuilder {
     if p.cs.as_deref() != Some("WGS_84") {
         if let Some(cs) = &p.cs {
-            b = b.metadata("coordinate_system", cs.clone());
+            b = b.attribute("coordinate_system", cs.clone());
             if let Some(pos) = &p.pos {
                 let joined = pos
                     .iter()
                     .map(|x| format!("{x}"))
                     .collect::<Vec<_>>()
                     .join(" ");
-                b = b.metadata("position_raw", joined);
+                b = b.attribute("position_raw", joined);
             }
         }
         return b;
@@ -371,8 +369,8 @@ fn apply_kinematics(mut b: EventBuilder, p: &PointCtx) -> EventBuilder {
     let course_deg = east_mps.atan2(north_mps).to_degrees().rem_euclid(360.0);
     b = b.attribute("speed", format!("{speed_mps:.2}"));
     b = b.attribute("course", format!("{course_deg:.1}"));
-    b = b.metadata("vel_lat_dps", format!("{lat_dps:.6}"));
-    b = b.metadata("vel_lon_dps", format!("{lon_dps:.6}"));
+    b = b.attribute("vel_lat_dps", format!("{lat_dps:.6}"));
+    b = b.attribute("vel_lon_dps", format!("{lon_dps:.6}"));
     if let Some(up_mps) = vel_rest.first() {
         b = b.attribute("vertical_rate", format!("{up_mps:.2}"));
     }
@@ -482,7 +480,6 @@ mod tests {
     fn tactical<'a>(ev: &'a Event, key: &str) -> Option<&'a str> {
         ev.attributes
             .iter()
-            .chain(ev.metadata.iter())
             .find(|a| a.key == key)
             .map(|a| a.value.as_str())
     }
@@ -582,14 +579,11 @@ mod tests {
     fn confidentiality_label_to_policy_tags() {
         let ev = &parser().to_events(AIR_TRACK.as_bytes()).unwrap()[0];
         assert_eq!(ev.policy_tags, ["class:unclassified", "policy:TEST"]);
-        let meta = |k: &str| {
-            ev.metadata
-                .iter()
-                .find(|m| m.key == k)
-                .map(|m| m.value.as_str())
-        };
-        assert_eq!(meta("nits_classification"), Some("NATO UNCLASSIFIED"));
-        assert_eq!(meta("nits_policy_identifier"), Some("TEST"));
+        assert_eq!(
+            tactical(ev, "nits_classification"),
+            Some("NATO UNCLASSIFIED")
+        );
+        assert_eq!(tactical(ev, "nits_policy_identifier"), Some("TEST"));
     }
 
     #[test]
@@ -605,7 +599,7 @@ mod tests {
         let ev = &parser().to_events(xml.as_bytes()).unwrap()[0];
         assert_eq!(ev.policy_tags, ["class:top-secret", "policy:TEST"]);
         assert!(ev
-            .metadata
+            .attributes
             .iter()
             .any(|m| m.key == "nits_classification" && m.value == "PROTECTED B"));
     }
@@ -630,7 +624,7 @@ mod tests {
     }
 
     #[test]
-    fn non_wgs84_position_goes_to_metadata() {
+    fn non_wgs84_position_is_unprojected() {
         let ecef = AIR_TRACK
             .replace(r#"cs="WGS_84""#, r#"cs="ECEF""#)
             .replace("26.30000 50.60000 3000.0", "4000000 3000000 5000000");
@@ -685,24 +679,16 @@ mod tests {
     }
 
     #[test]
-    fn typed_override_moves_environment_to_metadata() {
+    fn typed_override_keeps_the_environment() {
         let mut ov = HashMap::new();
         ov.insert("AIR".to_string(), "mim:aircraft".to_string());
         let p = S4676Parser::new("isr-1", ov, Enrichment::default());
         let ev = &p.to_events(AIR_TRACK.as_bytes()).unwrap()[0];
         assert_eq!(ev.entity_type, "mim:aircraft");
-        assert!(
-            !ev.attributes.iter().any(|a| a.key == "environment"),
-            "a typed class must not claim a domain: {:?}",
-            ev.attributes
-        );
-        assert!(ev
-            .metadata
-            .iter()
-            .any(|m| m.key == "environment" && m.value == "AIR"));
+        assert_eq!(tactical(ev, "environment"), Some("AIR"));
         let ev = &parser().to_events(AIR_TRACK.as_bytes()).unwrap()[0];
         assert_eq!(ev.entity_type, "mim:object");
-        assert!(ev.attributes.iter().any(|a| a.key == "environment"));
+        assert_eq!(tactical(ev, "environment"), Some("AIR"));
     }
 
     #[test]

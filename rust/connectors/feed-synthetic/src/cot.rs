@@ -50,7 +50,7 @@ mod tests {
         let find = |k: &str| {
             ev.attributes
                 .iter()
-                .chain(ev.metadata.iter())
+                .chain(ev.attributes.iter())
                 .find(|a| a.key == k)
                 .map(|a| a.value.clone())
         };

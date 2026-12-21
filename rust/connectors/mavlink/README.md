@@ -77,16 +77,13 @@ From the vehicle's cached state, on every event once known:
 | `gps_satellites` | count | GPS_RAW_INT |
 | `gps_hdop` | dimensionless | GPS_RAW_INT `eph` / 100 |
 | `hostility` | as configured | Only with `default_hostility` |
+| `source_uid` | | System id |
+| `mav_sysid` | | System id |
+| `custom_mode` | | Autopilot-specific mode number, when the HEARTBEAT custom-mode flag is set. ArduPilot and PX4 number modes differently |
+| `payload_truncated` | | `true` when carried frames were dropped over the cap |
 
 MAVLink "unknown" sentinels (all-ones, `-1`, `INT16_MAX` for temperature, `0`
 for the GPS accuracy extensions) leave the attribute absent.
-
-| Metadata | Content |
-|---|---|
-| `source_uid` | System id |
-| `mav_sysid` | System id |
-| `custom_mode` | Autopilot-specific mode number, when the HEARTBEAT custom-mode flag is set. ArduPilot and PX4 number modes differently |
-| `payload_truncated` | `true` when carried frames were dropped over the cap |
 
 Payload: every frame received from the system id since its last event,
 concatenated, ending with the position frame. Frames self-delimit by their
@@ -151,7 +148,7 @@ the drop. A frame that fails its CRC is not carried.
 ## Conformance
 
 `cargo test` checks that events meet Core's content contract (UUIDv7 id,
-RFC 3339 timestamp, sorted metadata) and that the seal verifies under the
+RFC 3339 timestamp, sorted attributes, no metadata) and that the seal verifies under the
 published contract key. The decode is checked against CRC-correct MAVLink 1
 GLOBAL_POSITION_INT and HEARTBEAT frames, the HEARTBEAT pinned byte for byte
 with the synthetic feed. Property tests run 4096 cases each of arbitrary bytes

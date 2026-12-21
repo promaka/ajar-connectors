@@ -78,23 +78,27 @@ Attributes:
 | `sapient_priority` | | alert | `LOW`, `MEDIUM`, `HIGH` |
 | `sapient_ranking` | 0 to 1 | alert | ranking |
 | `hostility` | | all | only when `default_hostility` is set |
+| `node_id`, `sapient_version` (`BSI Flex 335 v2.0`), `source_uid` | | all | |
+| `object_id`, `report_id`, `task_id`, `native_id`, `colour`, `classification_<i>` (other classifications), `info_<type>` (track and object info), `signal_<i>_centre_frequency`, `signal_<i>_amplitude`, `file_<i>_url`, `velocity_units` (`km/h` when the node declared it), `node_name` | | detection | |
+| `report_id`, `power_source`, `power_status`, `active_task_id`, `status_<type>` (`<level>: <value>`), `node_name` | | status | |
+| `sapient_message` (`registration`), `node_name`, `node_short_name`, `icd_version`, `node_sub_type`, `capability_<i>`, `manufacturer`, `model`, `serial_number` | | registration | |
+| `alert_id`, `description`, `region_id` | | alert | |
+| `altitude_known` (`false` when the position has no altitude); `<prefix>_x_error`, `<prefix>_y_error` (position error, in the coordinate's units); for a position that is not latitude and longitude: `<prefix>_x`, `_y`, `_z`, `_utm_zone`, `_coordinate_system`. The prefix is `location` for a detection or alert and `node` for a status report. | | positions | |
+| `bearing_deg`, `range_m`, and `unlocated_reason` when no position was derived | | range and bearing | |
 
 A value outside its range (confidence, power level, ranking) is not emitted.
 A detection's or alert's confidence in 0 to 1 becomes the event's
-`confidence`. When an event's entity type is a MIM type, which does not
-declare these names, each one goes to metadata under the same key.
+`confidence`.
 
-Metadata keys:
+A detection sends at most 32 of its repeated fields (`classification_<i>`,
+`info_<type>`, `signal_<i>_*`, `file_<i>_url`) and a registration at most 32
+`capability_<i>`, so the event stays inside Core's limit of 64 fields. When
+some are left out, `fields_omitted` gives the number and
+`sapient_capped_total` counts the event. The sealed message carries them all.
 
-| Message | Keys |
-|---|---|
-| all | `node_id`, `sapient_version` (`BSI Flex 335 v2.0`), `source_uid` |
-| detection | `object_id`, `report_id`, `task_id`, `native_id`, `colour`, `classification_<i>` (other classifications), `info_<type>` (track and object info), `signal_<i>_centre_frequency`, `signal_<i>_amplitude`, `file_<i>_url`, `velocity_units` (`km/h` when the node declared it), `node_name` |
-| status | `report_id`, `power_source`, `power_status`, `active_task_id`, `status_<type>` (`<level>: <value>`), `node_name` |
-| registration | `sapient_message` (`registration`), `node_name`, `node_short_name`, `icd_version`, `node_sub_type`, `capability_<i>`, `manufacturer`, `model`, `serial_number` |
-| alert | `alert_id`, `description`, `region_id` |
-| positions | `altitude_known` (`false` when the position has no altitude); `<prefix>_x_error`, `<prefix>_y_error` (position error, in the coordinate's units); for a position that is not latitude and longitude: `<prefix>_x`, `_y`, `_z`, `_utm_zone`, `_coordinate_system`. The prefix is `location` for a detection or alert and `node` for a status report. |
-| range and bearing | `bearing_deg`, `range_m`, and `unlocated_reason` when no position was derived |
+A name that repeats in one message (two `info_<type>` of the same type, two
+`status_<type>`, two `node_sub_type`) is numbered from the second on:
+`info_note`, `info_note_2`.
 
 ## Configuration
 
@@ -136,7 +140,6 @@ ajar invite sapient-fusion-1 --connector sapient --entities sapient: \
 
 A site that has not registered the fragment sets `[options.types]` to MIM
 types, for example `track = "mim:aircraft"` and `sensor_status = "mim:sensor"`.
-The SAPIENT-specific attributes then go to metadata.
 
 ## Behaviour
 
@@ -162,7 +165,7 @@ north rates.
 **Positions.** A latitude-longitude position, in degrees or radians, becomes
 the event location in WGS-84 degrees and metres; a missing altitude is 0 with
 `altitude_known = false`. A UTM position, or one outside the globe, gives no
-location and goes to metadata.
+location and is sent as attributes.
 
 **Range and bearing.** A report given as range and bearing is placed from the
 node's last reported position on a sphere of mean Earth radius, accurate to
@@ -177,7 +180,7 @@ when:
 
 Metrics on `/metrics` when `AJAR_HEALTH_ADDR` is set:
 `sapient_unmapped_total`, `sapient_unlocated_total`,
-`sapient_registrations_total`, and in the `dmm` role
+`sapient_registrations_total`, `sapient_capped_total`, and in the `dmm` role
 `sapient_acknowledged_total` and `sapient_bad_framing_total`.
 
 ## Limits

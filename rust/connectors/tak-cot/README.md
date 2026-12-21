@@ -40,7 +40,7 @@ No track is dropped for lack of a mapping. What Core accepts is set by the
 site's ontology and the entity-type prefixes registered for the connector.
 
 **Identity.** The event `id` is a fresh UUIDv7. The CoT `uid` is the
-`source_uid` metadata key and the governed identity: `alt_id` = the uid,
+`source_uid` attribute and the governed identity: `alt_id` = the uid,
 `alt_id_standard` = `CoT`. A uid longer than 128 bytes sets no `alt_id`.
 
 | Attribute | Unit | From |
@@ -64,15 +64,11 @@ neither is converted.
 
 `j` and `k` are the exercise codes and are passed through as such, so an
 exercise track does not reach a picture as a real threat. The values are
-case-sensitive MIM 5.3 terms. A site whose ontology does not govern
-`hostility` quarantines it into metadata (graceful) or rejects the event
-(strict).
+case-sensitive MIM 5.3 terms.
 
 **Location**: `lat`/`lon` in WGS-84 degrees and `hae` in metres. **Timestamp**:
 the event `time`, which must be RFC 3339. **Confidence**: from `<confidence>`,
 see Behaviour; 0 when absent.
-
-**Metadata**: `source_uid` (the CoT uid).
 
 **Payload**: the CoT frame, byte for byte.
 
@@ -132,8 +128,8 @@ the signing key against `source_id`; see [SECURITY.md](../../../SECURITY.md).
 `cargo test -p ajar-tak-cot` runs, beside the unit tests:
 
 - the event meets Core's content contract (UUIDv7 id, RFC 3339 timestamp,
-  sorted unique attributes and metadata);
-- the uid is `source_uid` metadata, not the id;
+  sorted unique attributes, no metadata);
+- the uid is `source_uid`, not the id;
 - a seal with the contract test seed verifies under the published key;
 - a fuzz test over arbitrary and CoT-shaped input asserts the parser never
   panics.

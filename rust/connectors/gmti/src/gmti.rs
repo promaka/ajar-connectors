@@ -243,15 +243,15 @@ impl GmtiParser {
             .new_id()
             .location(t.lat, t.lon, t.height_m.unwrap_or(0.0))
             .payload(t.raw)
-            .metadata("source_uid", source_uid)
-            .metadata("platform", t.platform)
-            .metadata("job_id", t.job_id.to_string())
-            .metadata("dwell_index", t.dwell_index.to_string())
-            .metadata("dwell_time_ms", t.dwell_time_ms.to_string())
-            .metadata("sensor_lat", format!("{:.6}", t.sensor_lat))
-            .metadata("sensor_lon", format!("{:.6}", t.sensor_lon));
+            .attribute("source_uid", source_uid)
+            .attribute("platform", t.platform)
+            .attribute("job_id", t.job_id.to_string())
+            .attribute("dwell_index", t.dwell_index.to_string())
+            .attribute("dwell_time_ms", t.dwell_time_ms.to_string())
+            .attribute("sensor_lat", format!("{:.6}", t.sensor_lat))
+            .attribute("sensor_lon", format!("{:.6}", t.sensor_lon));
         if let Some(i) = t.mti_index {
-            b = b.metadata("mti_report_index", i.to_string());
+            b = b.attribute("mti_report_index", i.to_string());
         }
 
         if let Some(aff) = self.enrichment.hostility.as_deref() {
@@ -445,13 +445,6 @@ mod tests {
             .map(|a| a.value.as_str())
     }
 
-    fn meta<'a>(ev: &'a Event, k: &str) -> Option<&'a str> {
-        ev.metadata
-            .iter()
-            .find(|m| m.key == k)
-            .map(|m| m.value.as_str())
-    }
-
     #[test]
     fn decodes_target_position_and_kinematics() {
         let targets = parser().parse_packet(&sample_packet()).unwrap();
@@ -476,8 +469,8 @@ mod tests {
         let t = p.parse_packet(&sample_packet()).unwrap().remove(0);
         let ev = p.to_event_at(t, OBSERVED).unwrap();
         assert_eq!(ev.entity_type, "mim:object");
-        assert_eq!(meta(&ev, "source_uid"), Some("REAPER-01:9001:3:42"));
-        assert_eq!(meta(&ev, "platform"), Some("REAPER-01"));
+        assert_eq!(attr(&ev, "source_uid"), Some("REAPER-01:9001:3:42"));
+        assert_eq!(attr(&ev, "platform"), Some("REAPER-01"));
         assert_eq!(attr(&ev, "radial_velocity"), Some("-4.50"));
         assert_eq!(attr(&ev, "hostility"), Some("Hostile"));
     }

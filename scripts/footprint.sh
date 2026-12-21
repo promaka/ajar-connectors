@@ -55,7 +55,7 @@ timestamp_field = "ts"
 timestamp_format = "rfc3339"
 lat_field = "lat"
 lon_field = "lon"
-[mapping.metadata]
+[mapping.attributes]
 id = "source_uid"
 alt = "alt"
 EOF

@@ -25,13 +25,6 @@ pub(super) fn attr<'a>(ev: &'a Event, k: &str) -> Option<&'a str> {
         .map(|a| a.value.as_str())
 }
 
-pub(super) fn meta<'a>(ev: &'a Event, k: &str) -> Option<&'a str> {
-    ev.metadata
-        .iter()
-        .find(|m| m.key == k)
-        .map(|m| m.value.as_str())
-}
-
 /// The FSPEC naming `items` of `uap`, with FX set on every octet but the last.
 pub(super) fn fspec(uap: &[(Item, Field)], items: &[Item]) -> Vec<u8> {
     let frns: Vec<usize> = items

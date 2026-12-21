@@ -230,12 +230,12 @@ impl AdsbParser {
             .new_id()
             .location(p.lat, p.lon, p.alt_m)
             .payload(p.raw)
-            .metadata("source_uid", p.icao.clone())
-            .metadata("icao", p.icao.clone())
+            .attribute("source_uid", p.icao.clone())
+            .attribute("icao", p.icao.clone())
             .identity("ICAO24", p.icao);
 
         if p.truncated {
-            b = b.metadata("payload_truncated", "true");
+            b = b.attribute("payload_truncated", "true");
         }
         if let Some(aff) = self.enrichment.hostility.as_deref() {
             b = b.attribute("hostility", aff);
@@ -250,7 +250,7 @@ impl AdsbParser {
         attr!("callsign", s.callsign.filter(|c| !c.is_empty()));
         if let Some(kn) = s.ground_speed_kn {
             b = b.attribute("speed", format!("{:.2}", kn * KNOTS_TO_MPS));
-            b = b.metadata("speed_kn", format!("{kn:.1}"));
+            b = b.attribute("speed_kn", format!("{kn:.1}"));
         }
         attr!("course", s.track_deg.map(|deg| format!("{deg:.1}")));
         if let Some(ftmin) = s.vertical_rate_ftmin {
@@ -259,10 +259,10 @@ impl AdsbParser {
                 "vertical_rate",
                 format!("{:.1}", if mps == 0.0 { 0.0 } else { mps }),
             );
-            b = b.metadata("vertical_rate_ftmin", format!("{ftmin:.0}"));
+            b = b.attribute("vertical_rate_ftmin", format!("{ftmin:.0}"));
         }
         if let Some(ft) = s.altitude_ft {
-            b = b.metadata("altitude_ft", format!("{ft:.0}"));
+            b = b.attribute("altitude_ft", format!("{ft:.0}"));
         }
         attr!("squawk", s.squawk.filter(|q| !q.is_empty()));
         attr!(
@@ -334,13 +334,6 @@ mod tests {
             .map(|a| a.value.as_str())
     }
 
-    fn meta_of<'a>(ev: &'a Event, k: &str) -> Option<&'a str> {
-        ev.metadata
-            .iter()
-            .find(|m| m.key == k)
-            .map(|m| m.value.as_str())
-    }
-
     #[test]
     fn decodes_airborne_position() {
         let p = parser().parse_line(AIRBORNE.as_bytes()).unwrap().unwrap();
@@ -355,8 +348,8 @@ mod tests {
     fn icao_is_source_uid() {
         let p = parser().parse_line(AIRBORNE.as_bytes()).unwrap().unwrap();
         let ev = parser().to_event_at(p, OBSERVED).unwrap();
-        assert_eq!(meta_of(&ev, "source_uid"), Some("4CA2D6"));
-        assert_eq!(meta_of(&ev, "icao"), Some("4CA2D6"));
+        assert_eq!(attr_of(&ev, "source_uid"), Some("4CA2D6"));
+        assert_eq!(attr_of(&ev, "icao"), Some("4CA2D6"));
         assert_eq!(attr_of(&ev, "alt_id"), Some("4CA2D6"));
         assert_eq!(attr_of(&ev, "alt_id_standard"), Some("ICAO24"));
     }
@@ -381,10 +374,10 @@ mod tests {
         let pos = p.parse_line(AIRBORNE.as_bytes()).unwrap().unwrap();
         let ev = p.to_event_at(pos, OBSERVED).unwrap();
         assert_eq!(attr_of(&ev, "speed"), Some("231.50"));
-        assert_eq!(meta_of(&ev, "speed_kn"), Some("450.0"));
+        assert_eq!(attr_of(&ev, "speed_kn"), Some("450.0"));
         assert_eq!(attr_of(&ev, "course"), Some("270.0"));
         assert_eq!(attr_of(&ev, "vertical_rate"), Some("-5.2"));
-        assert_eq!(meta_of(&ev, "vertical_rate_ftmin"), Some("-1024"));
+        assert_eq!(attr_of(&ev, "vertical_rate_ftmin"), Some("-1024"));
     }
 
     #[test]
@@ -404,7 +397,6 @@ mod tests {
         let pos = parser().parse_line(AIRBORNE.as_bytes()).unwrap().unwrap();
         let ev = parser().to_event_at(pos, OBSERVED).unwrap();
         assert_eq!(attr_of(&ev, "hostility"), None);
-        assert_eq!(meta_of(&ev, "hostility"), None);
     }
 
     #[test]
@@ -442,7 +434,7 @@ mod tests {
         let pos = p.parse_line(AIRBORNE.as_bytes()).unwrap().unwrap();
         assert!(pos.truncated);
         let ev = p.to_event_at(pos, OBSERVED).unwrap();
-        assert_eq!(meta_of(&ev, "payload_truncated"), Some("true"));
+        assert_eq!(attr_of(&ev, "payload_truncated"), Some("true"));
         assert!(p.counters()[0].1.load(Ordering::Relaxed) >= 5);
     }
 

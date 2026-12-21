@@ -54,18 +54,18 @@ fn event_satisfies_core_content_contract() {
 }
 
 #[test]
-fn native_sysid_is_preserved_as_metadata_not_id() {
+fn native_sysid_is_source_uid_not_id() {
     let ev = connector_event();
     assert_eq!(ev.entity_type, "mim:aircraft");
     assert_ne!(ev.id, "mav:1");
     assert!(
-        ev.metadata
+        ev.attributes
             .iter()
             .any(|m| m.key == "mav_sysid" && m.value == "1"),
-        "MAVLink system id must be preserved as metadata"
+        "MAVLink system id must be preserved"
     );
-    assert!(!ev.attributes.iter().any(|a| a.key == "mav_sysid"));
-    assert!(is_canonical(&ev.metadata), "metadata must be canonical");
+    assert!(ev.metadata.is_empty(), "every field is an attribute");
+    assert!(is_canonical(&ev.attributes), "attributes must be canonical");
     let loc = ev
         .location
         .as_ref()

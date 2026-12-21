@@ -146,7 +146,7 @@ impl CotParser {
             .new_id()
             .payload(native.to_vec())
             .timestamp(time)
-            .metadata("source_uid", uid.clone())
+            .attribute("source_uid", uid.clone())
             .identity("CoT", uid)
             .attribute("hostility", hostility(&cot_type));
         if let Some(callsign) = callsign {
@@ -289,7 +289,7 @@ mod tests {
         let ev = parser().to_event(SAMPLE.as_bytes()).unwrap();
         assert_ne!(ev.id, "AD-7741");
         assert!(ev
-            .metadata
+            .attributes
             .iter()
             .any(|m| m.key == "source_uid" && m.value == "AD-7741"));
         assert_eq!(attr(&ev, "alt_id"), Some("AD-7741"));
@@ -305,7 +305,6 @@ mod tests {
     fn hostility_is_attribute_and_raw_kept() {
         let ev = parser().to_event(SAMPLE.as_bytes()).unwrap();
         assert!(ev.attributes.iter().any(|a| a.key == "hostility"));
-        assert!(!ev.metadata.iter().any(|m| m.key == "hostility"));
         assert_eq!(ev.payload.as_slice(), SAMPLE.as_bytes());
     }
 

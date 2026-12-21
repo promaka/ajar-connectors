@@ -50,7 +50,7 @@ its own track.
 
 **Location.** Latitude and longitude, radians on the wire, in degrees. The
 altitude is the #101 altitude in metres as sent, whatever its reference; the
-`altitude_type` metadata says which reference that is.
+`altitude_type` attribute says which reference that is.
 
 **Time.** The #101 Time Stamp (UTC seconds since 1970, §B.1.7). A value that
 is not finite or out of range falls back to receipt time.
@@ -62,18 +62,15 @@ is not finite or out of range falls back to receipt time.
 | `heading` | degrees, one decimal, 0 to 360 | yaw (Psi) |
 | `vertical_rate` | m/s, two decimals, climb positive | the down velocity, negated |
 | `hostility` | MIM `HostilityCodeType` | `default_hostility`, only when configured |
+| `source_uid` | | as above |
+| `cucs_id` | | the CUCS id from the message |
+| `altitude_type` | | `pressure`, `baro`, `agl`, `wgs84` or `unknown` |
+| `roll_deg`, `pitch_deg` | | attitude, degrees, two decimals |
+| `magnetic_variation_deg` | | degrees, three decimals |
+| `timestamp_s` | | the native Time Stamp, seconds, three decimals |
 
 `heading` is where the airframe points, `course` is its track over the
 ground; they are not interchangeable.
-
-| Metadata | Content |
-|---|---|
-| `source_uid` | as above |
-| `cucs_id` | the CUCS id from the message |
-| `altitude_type` | `pressure`, `baro`, `agl`, `wgs84` or `unknown` |
-| `roll_deg`, `pitch_deg` | attitude, degrees, two decimals |
-| `magnetic_variation_deg` | degrees, three decimals |
-| `timestamp_s` | the native Time Stamp, seconds, three decimals |
 
 **Payload.** The whole message, wrapper and checksum included, verbatim. A
 frame with two #101 messages yields two events, each carrying its own message.

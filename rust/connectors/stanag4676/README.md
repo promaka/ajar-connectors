@@ -50,7 +50,7 @@ or shorter than 16 bytes gives no identity.
 The altitude is the third value. When a point carries
 several `<dynamics>` blocks, the WGS-84 one wins; otherwise the first.
 Another coordinate system (ECEF, local Cartesian) is not projected: the event
-has no location and carries `coordinate_system` and `position_raw` metadata.
+has no location and carries `coordinate_system` and `position_raw`.
 
 **Time.** Reconstructed from the message base time as above, else receipt
 time.
@@ -63,6 +63,17 @@ time.
 | `hostility` | MIM `HostilityCodeType` | STANAG 1241 identity, see below |
 | `environment` | `AIR`, `LAND`, `SURFACE`, `SUBSURFACE`, `SPACE`, `UNKNOWN` | STANAG 1241 environment |
 | `alt_id`, `alt_id_standard` | text | track UUID, `STANAG4676` |
+| `source_uid` | | track UUID |
+| `identity` | | the STANAG 1241 identity, verbatim |
+| `object_class` | | APP-6 code from `objectClass/code` |
+| `track_status` | | `new`, `update`, `coast`, `drop`, `truth` or `unknown` from `INITIATING`, `MAINTAINING`, `SEARCHING`, `TERMINATED`, `GROUND_TRUTH` or anything else |
+| `s4676_status` | | the segment status, verbatim |
+| `rel_time` | | the point's native `relTime` |
+| `vel_lat_dps`, `vel_lon_dps` | | native WGS-84 velocity, degrees per second |
+| `nits_version` | | `nitsVersion` |
+| `nits_classification`, `nits_policy_identifier` | | the STANAG 4774 label, verbatim |
+| `environment_source` | | unrecognised environment token |
+| `coordinate_system`, `position_raw` | | non-WGS-84 `cs` and position values |
 
 Speed, course and vertical rate need a WGS-84 position and velocity.
 
@@ -81,27 +92,7 @@ Speed, course and vertical rate need a WGS-84 position and velocity.
 missile, a balloon or a bird, so the type stays `mim:object` and the domain
 rides as the `environment` attribute. STANAG 1241's `SUB-SURFACE` becomes
 `SUBSURFACE`. An absent environment is `UNKNOWN`. An unrecognised token is
-`UNKNOWN`, with the wire value in `environment_source` metadata. On an
-`[entity_map]` type that does not govern `environment`, such as
-`mim:aircraft`, the value goes to metadata instead.
-
-| Metadata | Content |
-|---|---|
-| `source_uid` | track UUID |
-| `identity` | the STANAG 1241 identity, verbatim |
-| `object_class` | APP-6 code from `objectClass/code` |
-| `track_status` | `new`, `update`, `coast`, `drop`, `truth` or `unknown` from `INITIATING`, `MAINTAINING`, `SEARCHING`, `TERMINATED`, `GROUND_TRUTH` or anything else |
-| `s4676_status` | the segment status, verbatim |
-| `rel_time` | the point's native `relTime` |
-| `vel_lat_dps`, `vel_lon_dps` | native WGS-84 velocity, degrees per second |
-| `nits_version` | `nitsVersion` |
-| `nits_classification`, `nits_policy_identifier` | the STANAG 4774 label, verbatim |
-| `environment_source` | unrecognised environment token |
-| `coordinate_system`, `position_raw` | non-WGS-84 `cs` and position values |
-
-`object_class` and `track_status` go to metadata because no type in the
-vendored ontology governs them yet; they become attributes on a type that
-does.
+`UNKNOWN`, with the wire value in `environment_source`.
 
 **Policy tags.** The STANAG 4774 label becomes the policy tags Core reads.
 `NATO SECRET` gives `class:secret` and `policy:NATO`; a stated
@@ -134,7 +125,7 @@ connector has no `[options]`.
 
 ## Limits
 
-- Non-WGS-84 coordinate systems are kept in metadata, not projected.
+- Non-WGS-84 coordinate systems are sent as given, not projected.
 - `objectClass` is not mapped to a MIM type; that needs an APP-6 to MIM
   mapping.
 - Self-closing elements (`<dynamics cs="..."/>`) carry no position and are

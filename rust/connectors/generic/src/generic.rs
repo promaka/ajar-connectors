@@ -146,21 +146,18 @@ impl GenericParser {
             b = b.attribute("hostility", aff.clone());
         }
 
-        for (src, key) in &m.attributes {
+        for (src, keys) in &m.attributes {
             let Some(raw) = rec.get(src) else {
                 continue;
             };
-            let value = match m.values.get(key) {
-                Some(table) => table.get(raw.as_ref()).map(String::as_str),
-                None => Some(raw.as_ref()),
-            };
-            if let Some(value) = value {
-                b = b.attribute(key.as_str(), value);
-            }
-        }
-        for (src, key) in &m.metadata {
-            if let Some(v) = rec.get(src) {
-                b = b.metadata(key.as_str(), v.as_ref());
+            for key in keys.as_slice() {
+                let value = match m.values.get(key) {
+                    Some(table) => table.get(raw.as_ref()).map(String::as_str),
+                    None => Some(raw.as_ref()),
+                };
+                if let Some(value) = value {
+                    b = b.attribute(key.as_str(), value);
+                }
             }
         }
 
@@ -207,7 +204,7 @@ fn to_rfc3339(raw: &str, format: TimestampFormat) -> Result<String, GenericError
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mapping::Mapping;
+    use crate::mapping::{Keys, Mapping};
 
     fn mapping(toml_str: &str) -> Mapping {
         #[derive(serde::Deserialize)]
@@ -228,7 +225,6 @@ mod tests {
             lon_field = "lon"
             [mapping.attributes]
             speed = "speed"
-            [mapping.metadata]
             device = "device_id"
             "#,
         )
@@ -270,7 +266,7 @@ mod tests {
             .iter()
             .any(|a| a.key == "speed" && a.value == "110"));
         assert!(ev
-            .metadata
+            .attributes
             .iter()
             .any(|m| m.key == "device_id" && m.value == "abc-123"));
     }
@@ -287,7 +283,7 @@ mod tests {
             timestamp_format = "epoch-seconds"
             lat_field = "lat"
             lon_field = "lon"
-            [mapping.metadata]
+            [mapping.attributes]
             id = "hull"
             "#,
         );
@@ -296,7 +292,7 @@ mod tests {
             .unwrap();
         assert_eq!(ev.timestamp, "2026-06-10T08:00:00Z");
         assert!(ev
-            .metadata
+            .attributes
             .iter()
             .any(|m| m.key == "hull" && m.value == "HULL7"));
     }
@@ -314,13 +310,11 @@ mod tests {
             [mapping.entity_types]
             AIR = "mim:aircraft"
             [mapping.attributes]
-            "/affiliation" = "hostility"
+            "/affiliation" = ["hostility", "affiliation_code"]
+            "/ref/id" = "source_uid"
             [mapping.values.hostility]
             H = "Hostile"
             F = "Friend"
-            [mapping.metadata]
-            "/ref/id" = "source_uid"
-            "/affiliation" = "affiliation_code"
             "#,
         )
     }
@@ -348,7 +342,7 @@ mod tests {
         assert_eq!(ev.timestamp, "2026-06-10T08:00:00Z");
         assert_eq!(ev.location.as_ref().unwrap().longitude, 10.2);
         assert!(ev
-            .metadata
+            .attributes
             .iter()
             .any(|m| m.key == "source_uid" && m.value == "T-7"));
     }
@@ -358,10 +352,10 @@ mod tests {
         let ev = track("AIR", "H");
         assert_eq!(attribute(&ev, "hostility"), Some("Hostile"));
         assert!(
-            ev.metadata
+            ev.attributes
                 .iter()
                 .any(|m| m.key == "affiliation_code" && m.value == "H"),
-            "metadata keeps the native code"
+            "the native code is kept beside the translated value"
         );
     }
 
@@ -405,6 +399,15 @@ mod tests {
         m.values.insert("speed".into(), BTreeMap::new());
         let err = m.validate().unwrap_err().to_string();
         assert!(err.contains("[mapping.values.speed]"), "{err}");
+    }
+
+    #[test]
+    fn two_fields_mapped_to_one_key_are_refused() {
+        let mut m = track_mapping();
+        m.attributes
+            .insert("/other".into(), Keys::One("hostility".into()));
+        let err = m.validate().unwrap_err().to_string();
+        assert!(err.contains("\"hostility\""), "{err}");
     }
 
     #[test]

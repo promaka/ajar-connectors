@@ -27,17 +27,28 @@ A connector does not decide what is valuable:
    is lost; a future ontology can re-extract from the stored raw. (For connectors
    that correlate across frames, the payload carries every contributing frame; if a
    bounded buffer overflowed, the event is marked `payload_truncated`.)
-2. **Every decoded field → an attribute.** The connector does not gate on the
-   ontology. On a graceful site, the default, Core **moves any undeclared key
-   into quarantine metadata**, where it is kept and signed but invisible to
-   policy, so a field the ontology has not declared is not lost, just
-   ungoverned, and a later ontology revision governs it with no connector
-   change. On a strict site Core rejects the whole event instead. The shared
-   runtime logs each undeclared name once and counts the events as
-   `connector_ungoverned_total`, so either outcome has a symptom here.
-3. **Native identifiers** (CoT uid, MMSI, ICAO, MAVLink sysid, ASTERIX track) ride
-   as metadata / `source_uid`, never the event id (always a fresh UUIDv7).
+2. **Every decoded field → an attribute, and Core sorts them.** A connector
+   sends no metadata and does not consult the ontology. Core keeps an attribute
+   governed when the site's ontology declares it on the event's entity type and
+   the value is valid, and **moves any other into metadata**, where it is kept
+   and signed but invisible to policy. The event is accepted either way. So a
+   field the ontology has not declared is not lost, and a later ontology
+   revision governs it with no connector release.
+3. **Names are stable.** A declared field uses the ontology's exact name and
+   unit. An undeclared one has a snake_case name that does not change between
+   releases (`rate_of_turn`, `imo`), so the ontology can later declare it under
+   that name.
+4. **Native identifiers** (CoT uid, MMSI, ICAO, MAVLink sysid, ASTERIX track) ride
+   as the `source_uid` attribute, never the event id (always a fresh UUIDv7).
    Confidence is the event's first-class `confidence` field.
+5. **An event stays inside Core's limits.** At most 64 fields and 4,096 bytes
+   in a value, so that an event a site accepts is also accepted when the site
+   relays it. The shared runtime drops an event over either limit, logs why and
+   counts it in `connector_over_limit_total`. The raw frame is not affected.
+
+What Core still refuses is an event that is itself invalid: an `entity_type`
+the ontology does not have, or a type that requires a location arriving
+without one. The shared runtime logs an unknown entity type once.
 
 ## Units are the connector's job — and the trap to avoid
 
@@ -48,8 +59,9 @@ feet into the metres `GeoPoint` altitude is unvalidated entirely. So each connec
 
 - **normalises to the declared unit** (speeds → m/s, vertical rate → m/s, altitude →
   metres, …), and
-- **keeps the native value in metadata** — `speed_kn`, `vertical_rate_ftmin`,
-  `altitude_ft` — per ADR-0019, so nothing is lost and the conversion is auditable.
+- **keeps the native value as its own attribute, named for its unit** — `speed_kn`,
+  `vertical_rate_ftmin`, `altitude_ft` — per ADR-0019, so nothing is lost and the
+  conversion is auditable.
 
 ## A domain is not a classification
 
@@ -99,8 +111,8 @@ The values are exact case and the set is closed, so a connector must normalise
 rather than pass a wire value through. STANAG 4676 is the live example: STANAG
 1241 spells it `SUB-SURFACE` with a hyphen, and its enums are extensible, so both
 the hyphen and any unrecognised token are mapped before emission. A connector that
-forwarded the wire value would have its tracks quarantined and lose their battle
-dimension without anything appearing to fail.
+forwarded the wire value would have it moved to metadata, and its tracks would lose
+their battle dimension without anything appearing to fail.
 
 ## Marking rides as policy tags, and the operator sets it
 
@@ -116,7 +128,7 @@ operator's assertion about the feed, stamped by the shared runtime on every
 event before sealing, the same way `default_hostility` asserts friend or foe
 for feeds that carry none. And a wire format that carries its own label is
 normalised: STANAG 4676's `NATO SECRET` becomes `class:secret` and
-`policy:NATO`, with the raw string kept in metadata. The two combine as a
+`policy:NATO`, with the raw string kept as `nits_classification`. The two combine as a
 floor: the wire can raise the level the operator set, never lower it.
 
 ## Attributes are governed per type, and not inherited
@@ -126,19 +138,16 @@ with its parent, and Core looks each attribute up on the event's own entity
 type. So the narrowing in that list is deliberate and enforced: `mim:sensor`
 has no `speed` although its parent `mim:equipment` does, and `environment` is
 governed on `mim:object` alone, because a typed class already implies its
-domain. Set an attribute on a type that does not declare it and Core
-quarantines it into metadata on a graceful site, or rejects the event on a
-strict one.
+domain. Set an attribute on a type that does not declare it and Core moves it
+to metadata.
 
-Two consequences for a connector author. Check each type you emit separately,
-not all your types against all your attributes at once. And do not set a domain
-on a typed class: emit `mim:object` with `environment` when all you have is a
-domain, and a typed class when something in the report identifies the target.
+The consequence for a connector author: emit `mim:object` with `environment`
+when all you have is a domain, and a typed class when something in the report
+identifies the target.
 
 ## Identity and uncertainty are governed, from contract revision 3
 
-Two things used to live only in metadata and are now attributes the ontology
-declares on every concrete type, so a consumer can use them without knowing
+Two things the ontology declares on every concrete type, so a consumer can use them without knowing
 which connector produced the event:
 
 - **`alt_id` and `alt_id_standard`**: the producer's native identifier for the
@@ -150,16 +159,16 @@ which connector produced the event:
   under `AIS`, in its canonical nine digits; MAVLink the system id under
   `MAVLink`; STANAG 4676 the track UUID under `STANAG4676`; CoT the event uid
   under `CoT`. ASTERIX track numbers are scoped by category and SAC/SIC
-  (`62:25:10:4095`) because a site can emit the same number in two categories. `source_uid` in
-  metadata stays as it was. STANAG 4586 vehicle ids stay in metadata until the
-  vocabulary has a code for them.
+  (`62:25:10:4095`) because a site can emit the same number in two categories.
+  `source_uid` is emitted beside it. STANAG 4586 vehicle ids are `source_uid`
+  alone until the vocabulary has a code for them.
 - **`position_accuracy_h_m`, `position_accuracy_v_m`, `speed_accuracy`,
   `angle_accuracy`**: uncertainty in metres, metres, m/s and degrees. Emitted
   only when the wire states it in those units: ASTERIX CAT010 deviation of
   position and CAT062 estimated accuracies, and MAVLink 2's GPS_RAW_INT
   extensions, and only on the event whose fix stated it. A per-axis one-sigma
-  pair is published as its root sum square (DRMS), with the axes kept in
-  metadata as `position_sd_x_m` and `position_sd_y_m`; a receiver's single
+  pair is published as its root sum square (DRMS), with the axes emitted as
+  `position_sd_x_m` and `position_sd_y_m`; a receiver's single
   horizontal figure is passed through as given. A unitless quality figure such
   as NMEA HDOP is not turned into metres; it stays where it was.
 
@@ -174,10 +183,9 @@ Pending  Unknown  Faker  Joker
 ```
 
 Not `friendly`, not `FRIEND`. This is the attribute where a mistake is hardest to
-notice: Core runs graceful mode by default, so an unrecognised name or value is
-not rejected. The event is accepted, the field is quarantined into metadata,
-and the deployment looks healthy while the map loses its friend-or-foe
-colouring. On a strict site the whole event is rejected instead. After changing
+notice, because an unrecognised value is not refused. The event is accepted,
+the field is moved to metadata, and the deployment looks healthy while the map
+loses its friend-or-foe colouring. After changing
 anything here, check `ajar_attributes_quarantined_total{attribute="hostility"}`
 reads zero. That metric holds at most 32 distinct attribute names and overflows
 the rest into `other`, so if the `hostility` series is absent rather than zero,
@@ -201,5 +209,5 @@ README; whether a given key is *governed* is answered by the manifest above, not
 restated here. In brief: `tak-cot`, `ais-nmea`, `mavlink`, `asterix`, and `adsb`
 decode a standard's position and tactical fields; `generic` emits exactly what its
 `[mapping]` block names — so a `generic` operator must use the manifest's canonical
-names and units (e.g. `speed` in m/s, `frequency_hz` in Hz), or the value simply
-rides as ungoverned metadata.
+names and units (e.g. `speed` in m/s, `frequency_hz` in Hz), or Core moves the
+value to metadata, ungoverned.

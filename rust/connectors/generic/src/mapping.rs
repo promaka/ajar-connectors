@@ -53,14 +53,28 @@ pub struct Mapping {
     /// Metres.
     #[serde(default)]
     pub alt_field: Option<String>,
-    /// Record field to attribute key.
     #[serde(default)]
-    pub attributes: BTreeMap<String, String>,
+    pub attributes: BTreeMap<String, Keys>,
     #[serde(default)]
     pub values: BTreeMap<String, BTreeMap<String, String>>,
-    /// Record field to metadata key.
-    #[serde(default)]
-    pub metadata: BTreeMap<String, String>,
+}
+
+/// The attribute key a record field becomes, or several, such as a value
+/// table's translation beside the code as sent.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum Keys {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl Keys {
+    pub fn as_slice(&self) -> &[String] {
+        match self {
+            Keys::One(key) => std::slice::from_ref(key),
+            Keys::Many(keys) => keys,
+        }
+    }
 }
 
 fn default_delimiter() -> String {
@@ -92,7 +106,12 @@ impl Mapping {
         if self.entity_type_field.is_some() && self.entity_types.is_empty() {
             anyhow::bail!("mapping.entity_type_field needs a [mapping.entity_types] table");
         }
-        let mapped: BTreeSet<&str> = self.attributes.values().map(String::as_str).collect();
+        let mut mapped = BTreeSet::new();
+        for key in self.attributes.values().flat_map(Keys::as_slice) {
+            if !mapped.insert(key.as_str()) {
+                anyhow::bail!("[mapping.attributes] maps two fields to {key:?}");
+            }
+        }
         if let Some(key) = self.values.keys().find(|k| !mapped.contains(k.as_str())) {
             anyhow::bail!("[mapping.values.{key}] names no attribute in [mapping.attributes]");
         }
@@ -108,7 +127,6 @@ impl Mapping {
             .into_iter()
             .flatten()
             .chain(self.attributes.keys())
-            .chain(self.metadata.keys())
             .find(|f| f.starts_with('/'));
             if let Some(field) = pointer {
                 anyhow::bail!("JSON pointer {field:?} in a CSV mapping");
@@ -118,9 +136,8 @@ impl Mapping {
     }
 
     /// One declaration per entity type the mapping can emit, for the startup ontology check:
-    /// every mapped attribute, `hostility` from `default_hostility`, and each value table.
+    /// `hostility` from `default_hostility`, and each value table.
     pub fn declared(&self, default_hostility: Option<&str>) -> Vec<Declared> {
-        let attributes: Vec<String> = self.attributes.values().cloned().collect();
         let mut fixed_values: Vec<(String, String)> = self
             .values
             .iter()
@@ -133,7 +150,6 @@ impl Mapping {
             .into_iter()
             .map(|entity_type| Declared {
                 entity_type: entity_type.to_string(),
-                attributes: attributes.clone(),
                 fixed_values: fixed_values.clone(),
             })
             .collect()

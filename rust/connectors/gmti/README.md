@@ -55,18 +55,15 @@ may be in another packet, so the event is stamped with receipt time.
 | `classification_code` | STANAG 4607 code | D32.10 |
 | `rcs_db` | raw signed byte | D32.18, see Limits |
 | `hostility` | MIM `HostilityCodeType` | `default_hostility`, only when configured |
+| `source_uid` | | as above |
+| `platform` | | packet header platform id |
+| `job_id` | | packet header job id |
+| `dwell_index` | | dwell index within the revisit |
+| `mti_report_index` | | report index, when present |
+| `dwell_time_ms` | | native dwell time, ms after the mission reference |
+| `sensor_lat`, `sensor_lon` | | sensor position at the dwell, degrees, 6 decimals |
 
 An attribute is emitted only when its mask bit is set.
-
-| Metadata | Content |
-|---|---|
-| `source_uid` | as above |
-| `platform` | packet header platform id |
-| `job_id` | packet header job id |
-| `dwell_index` | dwell index within the revisit |
-| `mti_report_index` | report index, when present |
-| `dwell_time_ms` | native dwell time, ms after the mission reference |
-| `sensor_lat`, `sensor_lon` | sensor position at the dwell, degrees, 6 decimals |
 
 **Payload.** The whole Dwell segment, including its 5-byte segment header,
 verbatim. Every target event from that dwell carries the same segment.

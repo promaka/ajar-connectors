@@ -61,18 +61,10 @@ receipt time.
 | `roll` | degrees, one decimal, -50 to 50 | tag 7 |
 | `platform_designation` | text | tag 10 |
 | `hostility` | MIM `HostilityCodeType` | `default_hostility`, only when configured |
-
-In the vendored ontology, `heading` is governed on `mim:aircraft`, and `pitch`,
-`roll` and `platform_designation` are not. See
-[ATTRIBUTES.md](../ATTRIBUTES.md) for what a graceful or a strict site does with
-an undeclared key.
-
-| Metadata | Content |
-|---|---|
-| `source_uid` | as above |
-| `tail_number` | tag 4 |
-| `mission_id` | tag 3 |
-| `uas_ls_version` | tag 65 |
+| `source_uid` | | as above |
+| `tail_number` | | tag 4 |
+| `mission_id` | | tag 3 |
+| `uas_ls_version` | | tag 65 |
 
 Text tags are trimmed; an empty one is absent.
 
