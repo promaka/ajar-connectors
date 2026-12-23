@@ -4,7 +4,8 @@
 
 use anyhow::Context;
 use rumqttc::{
-    AsyncClient, Event, EventLoop, MqttOptions, Packet, QoS, TlsConfiguration, Transport,
+    AsyncClient, Event, EventLoop, MqttOptions, Packet, QoS, SubscribeReasonCode, TlsConfiguration,
+    Transport,
 };
 use uuid::Uuid;
 
@@ -16,30 +17,31 @@ pub struct MqttSource {
     client: AsyncClient,
     eventloop: EventLoop,
     topic: String,
-    subscribed: bool,
 }
 
 #[async_trait::async_trait]
 impl FrameSource for MqttSource {
     async fn recv(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         loop {
-            if !self.subscribed {
-                self.client
-                    .subscribe(self.topic.as_str(), QoS::AtMostOnce)
-                    .await
-                    .map_err(std::io::Error::other)?;
-                self.subscribed = true;
-            }
             match self.eventloop.poll().await {
                 Ok(Event::Incoming(Packet::Publish(p))) => {
                     let n = p.payload.len().min(buf.len());
                     buf[..n].copy_from_slice(&p.payload[..n]);
                     return Ok(n);
                 }
-                Ok(_) => continue,
+                Ok(Event::Incoming(Packet::ConnAck(_))) => self
+                    .client
+                    .subscribe(self.topic.as_str(), QoS::AtMostOnce)
+                    .await
+                    .map_err(std::io::Error::other)?,
+                Ok(Event::Incoming(Packet::SubAck(ack)))
+                    if ack.return_codes.contains(&SubscribeReasonCode::Failure) =>
+                {
+                    tracing::error!(topic = %self.topic, "mqtt broker refused the subscription");
+                }
+                Ok(_) => {}
                 Err(e) => {
                     tracing::warn!(error = %e, "mqtt connection error, reconnecting");
-                    self.subscribed = false;
                     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
                 }
             }
@@ -105,7 +107,6 @@ pub fn open(opts: &Options) -> anyhow::Result<MqttSource> {
         client,
         eventloop,
         topic: opts.topic.clone(),
-        subscribed: false,
     })
 }
 
@@ -206,6 +207,18 @@ mod tests {
             assert!(connect.windows(field.len()).any(|w| w == field));
         }
         broker.abort();
+    }
+
+    /// A full request queue would block the source for good.
+    #[tokio::test(start_paused = true)]
+    async fn a_long_outage_leaves_the_request_queue_empty() {
+        let mut src = open(&options("127.0.0.1:1")).unwrap();
+        let outage = std::time::Duration::from_secs(600);
+        let mut buf = [0u8; 8];
+        assert!(tokio::time::timeout(outage, src.recv(&mut buf))
+            .await
+            .is_err());
+        src.client.try_subscribe("t", QoS::AtMostOnce).unwrap();
     }
 
     #[test]

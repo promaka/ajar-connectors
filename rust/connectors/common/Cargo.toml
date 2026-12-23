@@ -56,6 +56,7 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = [
 ], optional = true }
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 rcgen.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
