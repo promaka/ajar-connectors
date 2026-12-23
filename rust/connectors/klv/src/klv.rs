@@ -4,6 +4,8 @@
 //! platform designation, is the `source_uid`. Sensor pointing, field of view and
 //! frame centre are attributes too. Scaling follows MISB ST 0601.
 
+use std::collections::BTreeMap;
+
 use ajar_connector::{BuildError, Event, EventBuilder};
 use ajar_connector_common::{Enrichment, FrameParser, ParseError};
 use time::format_description::well_known::Rfc3339;
@@ -14,43 +16,78 @@ const UAS_LS_KEY: [u8; 16] = [
     0x06, 0x0e, 0x2b, 0x34, 0x02, 0x0b, 0x01, 0x01, 0x0e, 0x01, 0x03, 0x01, 0x01, 0x00, 0x00, 0x00,
 ];
 
-/// The integer an ST 0601 value is carried as.
-enum Int {
-    U16,
-    U32,
-    I32,
+/// The sensor pointing and frame centre items of ST 0601.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SensorField {
+    HorizontalFov,
+    VerticalFov,
+    RelativeAzimuth,
+    RelativeElevation,
+    RelativeRoll,
+    SlantRange,
+    TargetWidth,
+    FrameCenterLat,
+    FrameCenterLon,
+    FrameCenterAlt,
 }
 
-impl Int {
-    /// The value with the integer's full span scaled to `min..=max`. `None`
-    /// for a wrong length or the signed error indicator.
-    fn scale(&self, val: &[u8], min: f64, max: f64) -> Option<f64> {
-        let unsigned = |v: u32, full: u32| min + f64::from(v) * (max - min) / f64::from(full);
+impl SensorField {
+    fn from_tag(tag: u32) -> Option<Self> {
+        Some(match tag {
+            16 => Self::HorizontalFov,
+            17 => Self::VerticalFov,
+            18 => Self::RelativeAzimuth,
+            19 => Self::RelativeElevation,
+            20 => Self::RelativeRoll,
+            21 => Self::SlantRange,
+            22 => Self::TargetWidth,
+            23 => Self::FrameCenterLat,
+            24 => Self::FrameCenterLon,
+            25 => Self::FrameCenterAlt,
+            _ => return None,
+        })
+    }
+
+    fn attribute(self) -> &'static str {
         match self {
-            Int::U16 => be_u16(val).map(|v| unsigned(v.into(), u16::MAX.into())),
-            Int::U32 => val
-                .try_into()
-                .ok()
-                .map(|b| unsigned(u32::from_be_bytes(b), u32::MAX)),
-            Int::I32 => be_i32(val).and_then(|v| i32_angle(v, max)),
+            Self::HorizontalFov => "sensor_hfov_deg",
+            Self::VerticalFov => "sensor_vfov_deg",
+            Self::RelativeAzimuth => "sensor_rel_azimuth_deg",
+            Self::RelativeElevation => "sensor_rel_elevation_deg",
+            Self::RelativeRoll => "sensor_rel_roll_deg",
+            Self::SlantRange => "slant_range_m",
+            Self::TargetWidth => "target_width_m",
+            Self::FrameCenterLat => "frame_center_lat",
+            Self::FrameCenterLon => "frame_center_lon",
+            Self::FrameCenterAlt => "frame_center_alt_m",
+        }
+    }
+
+    /// The value in the attribute's unit. `None` for a wrong length or the
+    /// signed error indicator.
+    fn decode(self, val: &[u8]) -> Option<f64> {
+        match self {
+            Self::HorizontalFov | Self::VerticalFov => u16_scaled(val, 0.0, 180.0),
+            Self::RelativeAzimuth | Self::RelativeRoll => u32_scaled(val, 0.0, 360.0),
+            Self::RelativeElevation | Self::FrameCenterLon => {
+                be_i32(val).and_then(|v| i32_angle(v, 180.0))
+            }
+            Self::SlantRange => u32_scaled(val, 0.0, 5_000_000.0),
+            Self::TargetWidth => u16_scaled(val, 0.0, 10_000.0),
+            Self::FrameCenterLat => be_i32(val).and_then(|v| i32_angle(v, 90.0)),
+            Self::FrameCenterAlt => u16_scaled(val, -900.0, 19_000.0),
+        }
+    }
+
+    fn decimals(self) -> usize {
+        match self {
+            Self::SlantRange | Self::TargetWidth | Self::FrameCenterAlt => 1,
+            Self::HorizontalFov | Self::VerticalFov => 2,
+            Self::RelativeAzimuth | Self::RelativeElevation | Self::RelativeRoll => 3,
+            Self::FrameCenterLat | Self::FrameCenterLon => 6,
         }
     }
 }
-
-/// Sensor pointing and frame centre: tag, attribute key, wire integer, the
-/// range its full span maps to, and the decimals emitted.
-const SENSOR_TAGS: [(u32, &str, Int, f64, f64, usize); 10] = [
-    (16, "sensor_hfov_deg", Int::U16, 0.0, 180.0, 2),
-    (17, "sensor_vfov_deg", Int::U16, 0.0, 180.0, 2),
-    (18, "sensor_rel_azimuth_deg", Int::U32, 0.0, 360.0, 3),
-    (19, "sensor_rel_elevation_deg", Int::I32, -180.0, 180.0, 3),
-    (20, "sensor_rel_roll_deg", Int::U32, 0.0, 360.0, 3),
-    (21, "slant_range_m", Int::U32, 0.0, 5_000_000.0, 1),
-    (22, "target_width_m", Int::U16, 0.0, 10_000.0, 1),
-    (23, "frame_center_lat", Int::I32, -90.0, 90.0, 6),
-    (24, "frame_center_lon", Int::I32, -180.0, 180.0, 6),
-    (25, "frame_center_alt_m", Int::U16, -900.0, 19_000.0, 1),
-];
 
 #[derive(Debug, PartialEq, thiserror::Error)]
 pub enum KlvError {
@@ -82,8 +119,7 @@ pub struct UasMetadata {
     pub lat: f64,
     pub lon: f64,
     pub alt_m: Option<f64>,
-    /// One per `SENSOR_TAGS` row, in its unit.
-    pub sensor: [Option<f64>; SENSOR_TAGS.len()],
+    pub sensor: BTreeMap<SensorField, f64>,
     /// UAS Local Set version.
     pub ls_version: Option<u8>,
     pub raw: Vec<u8>,
@@ -151,12 +187,13 @@ impl KlvParser {
                 10 => m.designation = ascii(val),
                 13 => lat = be_i32(val).and_then(|v| i32_angle(v, 90.0)),
                 14 => lon = be_i32(val).and_then(|v| i32_angle(v, 180.0)),
-                15 => m.alt_m = be_u16(val).map(|v| -900.0 + v as f64 * 19_900.0 / 65_535.0),
+                15 => m.alt_m = u16_scaled(val, -900.0, 19_000.0),
                 65 => m.ls_version = val.first().copied(),
                 _ => {
-                    if let Some(i) = SENSOR_TAGS.iter().position(|t| t.0 == tag) {
-                        let (_, _, int, min, max, _) = &SENSOR_TAGS[i];
-                        m.sensor[i] = int.scale(val, *min, *max);
+                    if let Some(field) = SensorField::from_tag(tag) {
+                        if let Some(value) = field.decode(val) {
+                            m.sensor.insert(field, value);
+                        }
                     }
                 }
             }
@@ -203,10 +240,9 @@ impl KlvParser {
         if let Some(deg) = m.roll_deg {
             b = b.attribute("roll", format!("{deg:.1}"));
         }
-        for ((_, key, _, _, _, decimals), value) in SENSOR_TAGS.iter().zip(m.sensor) {
-            if let Some(v) = value {
-                b = b.attribute(*key, format!("{v:.decimals$}"));
-            }
+        for (field, value) in m.sensor {
+            let decimals = field.decimals();
+            b = b.attribute(field.attribute(), format!("{value:.decimals$}"));
         }
         b
     }
@@ -286,6 +322,17 @@ fn be_i32(v: &[u8]) -> Option<i32> {
 
 fn be_u64(v: &[u8]) -> Option<u64> {
     v.try_into().ok().map(u64::from_be_bytes)
+}
+
+/// ST 0601 unsigned value: the full range maps to `min..=max`.
+fn u16_scaled(val: &[u8], min: f64, max: f64) -> Option<f64> {
+    be_u16(val).map(|v| min + f64::from(v) * (max - min) / f64::from(u16::MAX))
+}
+
+/// As [`u16_scaled`], for four bytes.
+fn u32_scaled(val: &[u8], min: f64, max: f64) -> Option<f64> {
+    let v = u32::from_be_bytes(val.try_into().ok()?);
+    Some(min + f64::from(v) * (max - min) / f64::from(u32::MAX))
 }
 
 /// ST 0601 signed angle: the full range maps to +-`half_deg`; `i32::MIN` is
@@ -452,7 +499,7 @@ mod tests {
             tlv(23, &i32::MIN.to_be_bytes()),
         ]);
         let m = parser().parse_set(&set).unwrap().unwrap();
-        assert_eq!(m.sensor, [None; SENSOR_TAGS.len()]);
+        assert!(m.sensor.is_empty(), "{:?}", m.sensor);
     }
 
     #[test]
