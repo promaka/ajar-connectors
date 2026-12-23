@@ -17,7 +17,7 @@ required-features = ["dds"]
 [features]
 # Opt-in to keep builds lean for air-gapped sites. dds is pure Rust, no C bindings.
 serial = ["dep:tokio-serial"]
-mqtt = ["dep:rumqttc"]
+mqtt = ["dep:rumqttc", "dep:uuid"]
 oauth = ["dep:reqwest"]
 rest-poll = ["oauth"]
 websocket = ["dep:tokio-tungstenite", "dep:futures-util"]
@@ -44,7 +44,8 @@ rustls.workspace = true
 rustls-pki-types.workspace = true
 tokio-serial = { version = "5", optional = true }
 # The *-no-provider features keep aws-lc-rs the only rustls crypto provider.
-rumqttc = { version = "0.25", default-features = false, features = ["use-rustls-no-provider"], optional = true }
+rumqttc = { package = "rumqttc-v4-next", version = "0.35", default-features = false, features = ["use-rustls-no-provider"], optional = true }
+uuid = { workspace = true, features = ["v4"], optional = true }
 rustdds = { version = "0.14", default-features = false, optional = true }
 reqwest = { workspace = true, features = ["form"], optional = true }
 futures-util = { workspace = true, optional = true }

@@ -304,16 +304,27 @@ and resubscribes after a connection error.
 ```toml
 [transport]
 kind = "mqtt"
-host = "broker.example.mil:1883"
+host = "broker.example.mil:8883"
 topic = "sensors/+/tracks"
+tls = true
+username = "radar-1"
+password_file = "/etc/ajar/radar-1.mqtt"
 ```
 
 | Key | Default | Meaning |
 |---|---|---|
-| `host` | | `host:port`, port 1883 when omitted |
+| `host` | | `host:port`; the port is 8883 with TLS and 1883 without when omitted |
 | `topic` | | Wildcards allowed |
+| `tls` | `false` | Connect over TLS and check the broker against the system's root certificates |
+| `tls_ca` | unset | CA bundle the broker must chain to, in place of the system's roots; turns TLS on |
+| `username` | unset | Broker login |
+| `password_file` | unset | File holding the password; needs `username` and TLS |
+| `client_id` | random | Set it only when the broker's access rules name a client id |
 
-It subscribes at QoS 0. There is no TLS and there are no broker credentials.
+It subscribes at QoS 0 with a clean session, so messages published while it is
+disconnected are not replayed. A password without TLS is refused at startup, as
+it would cross the network in the clear. Two clients under one `client_id` make
+the broker drop the earlier one, in a loop as each reconnects.
 
 ## `ws-client`
 

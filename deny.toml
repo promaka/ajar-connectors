@@ -10,22 +10,12 @@ all-features = true
 version = 2
 yanked = "deny"
 ignore = [
-  # rustls-pemfile is unmaintained, not vulnerable; it arrives only through rumqttc's
-  # optional mqtt feature, parsing config the operator wrote. Drop when rumqttc releases without it.
-  { id = "RUSTSEC-2025-0134", reason = "transitive via rumqttc (optional mqtt) only; direct use migrated" },
-  # rustls-webpki 0.102.x advisories, fixed in 0.103; rumqttc pins ^0.102.8. mqtt is off in
-  # every shipped image and binary, so only a --features mqtt build over TLS is exposed.
-  # Drop all five when rumqttc moves to 0.103.
-  { id = "RUSTSEC-2026-0049", reason = "optional mqtt feature only; rumqttc pins 0.102; not in shipped artefacts" },
-  { id = "RUSTSEC-2026-0098", reason = "optional mqtt feature only; rumqttc pins 0.102; not in shipped artefacts" },
-  { id = "RUSTSEC-2026-0099", reason = "optional mqtt feature only; rumqttc pins 0.102; not in shipped artefacts" },
-  { id = "RUSTSEC-2026-0104", reason = "optional mqtt feature only; rumqttc pins 0.102; not in shipped artefacts" },
-  { id = "RUSTSEC-2026-0382", reason = "optional mqtt feature only; rumqttc pins 0.102; not in shipped artefacts; the 0.103 line every shipped binary uses is at the fixed version" },
-  # rustdds pulls net2 (via mio 0.6) and paste (via netdev) into shipped binaries through dds.
-  # Both are unmaintained, not vulnerable: net2 sets socket options, paste is compile-time.
+  # rustdds pulls net2 (via mio 0.6), paste (via netdev) and chrono into shipped binaries through dds.
+  # All are unmaintained, not vulnerable: net2 sets socket options, paste is compile-time.
   # Drop net2 when rustdds leaves mio 0.6 (its mio_08 feature exists today), paste when netdev drops it.
   { id = "RUSTSEC-2020-0016", reason = "net2 via rustdds's mio 0.6; unmaintained, not vulnerable; drop when rustdds moves to mio 0.8" },
   { id = "RUSTSEC-2024-0436", reason = "paste via rustdds's netdev; compile-time macro crate; unmaintained, not vulnerable" },
+  { id = "RUSTSEC-2026-0543", reason = "chrono via rustdds; unmaintained, not vulnerable; drop when rustdds leaves it" },
 ]
 
 [licenses]
