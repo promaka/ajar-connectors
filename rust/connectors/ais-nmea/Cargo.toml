@@ -15,10 +15,11 @@ name = "ajar-ais-nmea"
 path = "src/main.rs"
 
 [features]
-# Inert unless a config sets kind = "serial" or "dds"; --no-default-features drops them.
-default = ["serial", "dds"]
+# Inert unless a config sets their kind; --no-default-features drops them.
+default = ["serial", "dds", "mqtt"]
 serial = ["ajar-connector-common/serial"]
 dds = ["ajar-connector-common/dds"]
+mqtt = ["ajar-connector-common/mqtt"]
 
 [dependencies]
 ajar-connector.workspace = true

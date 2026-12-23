@@ -16,8 +16,9 @@ path = "src/main.rs"
 
 [features]
 # Inert unless a config sets their kind; --no-default-features drops them.
-default = ["dds", "rest-poll"]
+default = ["dds", "rest-poll", "mqtt"]
 dds = ["ajar-connector-common/dds"]
+mqtt = ["ajar-connector-common/mqtt"]
 rest-poll = ["ajar-connector-common/rest-poll"]
 
 [dependencies]
