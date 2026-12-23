@@ -238,6 +238,27 @@ fn default_interval() -> u64 {
     30
 }
 
+/// `Transport::Mqtt` settings.
+#[cfg(feature = "mqtt")]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MqttOptions {
+    /// `host:port`; the port is 8883 with TLS and 1883 without when omitted.
+    pub host: String,
+    /// Wildcards allowed.
+    pub topic: String,
+    #[serde(default)]
+    pub client_id: Option<String>,
+    #[serde(default)]
+    pub tls: bool,
+    #[serde(default)]
+    pub tls_ca: Option<String>,
+    #[serde(default)]
+    pub username: Option<String>,
+    #[serde(default)]
+    pub password_file: Option<String>,
+}
+
 #[cfg(feature = "rest-poll")]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -366,12 +387,7 @@ pub enum Transport {
     #[cfg(feature = "dds")]
     Dds(DdsOptions),
     #[cfg(feature = "mqtt")]
-    Mqtt {
-        /// `host:port`.
-        host: String,
-        /// Wildcards allowed.
-        topic: String,
-    },
+    Mqtt(MqttOptions),
     /// Connect out to a WebSocket feed; each message is one frame.
     #[cfg(feature = "websocket")]
     WsClient {
@@ -686,6 +702,26 @@ mod tests {
                 .as_deref(),
             Some("did you mean the field `source_id`?")
         );
+    }
+
+    #[cfg(feature = "mqtt")]
+    #[test]
+    fn mqtt_login_keys_load_and_a_typo_is_refused() {
+        let mqtt = |keys: &str| {
+            load(&format!(
+                "source_id = \"x\"\nnats_url = \"nats://h:4222\"\nsigning_key_path = \"k\"\n\
+                 [transport]\nkind = \"mqtt\"\nhost = \"broker:8883\"\ntopic = \"feeds/#\"\n{keys}"
+            ))
+        };
+        let cfg = mqtt("tls = true\nusername = \"radar-1\"\npassword_file = \"/run/secrets/mqtt\"")
+            .unwrap();
+        let Transport::Mqtt(opts) = cfg.transport else {
+            panic!("not mqtt");
+        };
+        assert!(opts.tls);
+        assert_eq!(opts.username.as_deref(), Some("radar-1"));
+        assert_eq!(opts.password_file.as_deref(), Some("/run/secrets/mqtt"));
+        assert!(mqtt("pasword_file = \"f\"").is_err());
     }
 
     #[cfg(feature = "rest-poll")]

@@ -58,6 +58,8 @@ pub mod ws;
 /// `file` truncate it.
 pub const MAX_FRAME_BYTES: usize = 64 * 1024;
 
+#[cfg(feature = "mqtt")]
+pub use config::MqttOptions;
 #[cfg(feature = "rest-poll")]
 pub use config::RestPollOptions;
 pub use config::{Config, EgressConfig, Enrichment, Framing, SensorSite, SpoolSetting, Transport};
@@ -119,7 +121,7 @@ pub async fn open_source(transport: &Transport) -> anyhow::Result<Box<dyn FrameS
         #[cfg(feature = "serial")]
         Transport::Serial { device, baud } => Box::new(serial::open(device, *baud)?),
         #[cfg(feature = "mqtt")]
-        Transport::Mqtt { host, topic } => Box::new(mqtt::open(host, topic)?),
+        Transport::Mqtt(opts) => Box::new(mqtt::open(opts)?),
         #[cfg(feature = "dds")]
         Transport::Dds(opts) => Box::new(dds::open(opts)?),
         #[cfg(feature = "websocket")]
