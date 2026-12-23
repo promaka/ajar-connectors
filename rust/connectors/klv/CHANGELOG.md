@@ -9,6 +9,16 @@ CONTRIBUTING.md, "Releases").
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-21
+
+### Added
+
+- Sensor pointing, field of view and frame centre (ST 0601 tags 16 to 25) as
+  attributes: `sensor_hfov_deg`, `sensor_vfov_deg`, `sensor_rel_azimuth_deg`,
+  `sensor_rel_elevation_deg`, `sensor_rel_roll_deg`, `slant_range_m`,
+  `target_width_m`, `frame_center_lat`, `frame_center_lon` and
+  `frame_center_alt_m`.
+
 ## [0.7.0] - 2026-12-17
 
 ### Changed

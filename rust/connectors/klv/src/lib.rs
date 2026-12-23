@@ -3,4 +3,4 @@
 
 pub mod klv;
 
-pub use klv::{KlvError, KlvParser, UasMetadata};
+pub use klv::{KlvError, KlvParser, SensorField, UasMetadata};
