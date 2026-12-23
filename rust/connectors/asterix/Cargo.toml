@@ -2,7 +2,7 @@
 [package]
 name = "ajar-asterix"
 description = "Ajar ingress connector for EUROCONTROL ASTERIX CAT021 (ADS-B), CAT048 (monoradar) and CAT062 (system track) reports."
-version = "0.7.0"
+version = "0.8.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

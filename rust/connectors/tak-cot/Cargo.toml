@@ -2,7 +2,7 @@
 [package]
 name = "ajar-tak-cot"
 description = "Ajar ingress connector for TAK / Cursor-on-Target (CoT) situational-awareness feeds."
-version = "0.7.0"
+version = "0.8.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

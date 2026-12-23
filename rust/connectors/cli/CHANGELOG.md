@@ -7,6 +7,8 @@ version follows semver (see CONTRIBUTING.md, "Releases").
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 ### Added
 
 - `configure` changes how an instance gets its feed and restarts it.
