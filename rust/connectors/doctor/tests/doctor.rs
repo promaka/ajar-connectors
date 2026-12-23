@@ -854,3 +854,33 @@ async fn a_running_connectors_own_port_passes() {
     let transport = finding(&findings, "transport");
     assert_eq!(transport.status, report::Status::Ok, "{}", transport.detail);
 }
+
+#[tokio::test]
+async fn mqtt_login_with_a_client_id_is_not_tried_while_the_connector_runs() {
+    let _env = clean_env().await;
+    let dir = tempfile::tempdir().unwrap();
+    let seed = seed_file(&dir);
+    let transport =
+        "[transport]\nkind = \"mqtt\"\nhost = \"127.0.0.1:1\"\ntopic = \"t\"\nclient_id = \"c\"\n";
+    let config = write(
+        &dir,
+        "connector.toml",
+        &connector_toml("nats://127.0.0.1:1", seed.display(), transport),
+    );
+
+    let findings = ajar_doctor::run(&Options {
+        role: Role::Producer,
+        config_path: config,
+        tls_files: None,
+        timeout: Duration::from_secs(3),
+        connector_runs: true,
+    })
+    .await;
+    let transport = finding(&findings, "transport");
+    assert_eq!(
+        transport.status,
+        report::Status::Skip,
+        "{}",
+        transport.detail
+    );
+}

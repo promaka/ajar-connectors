@@ -42,10 +42,30 @@ ajar-connectors join radar-1.invite --transport tcp-client:10.0.0.6:30003
 ajar-connectors join radar-1.invite --transport kind=tcp-server,bind=0.0.0.0:10110,framing=line
 ```
 
+For MQTT, `join` also asks for the topic, TLS and the broker login:
+
+```sh
+ajar-connectors join radar-1.invite \
+  --transport kind=mqtt,host=broker:8883,topic=tracks/#,tls=true,username=radar-1,password_file=/etc/ajar/mqtt.password
+```
+
 The menu offers the common kinds; the others, and settings beyond an address,
 go in `--transport` as `kind=<kind>,<key>=<value>,...`. A transport in the
 invite can't be changed at join. An egress connector also needs a target,
 asked for or given with `--target`.
+
+`configure` changes the transport later, to another kind or with other settings:
+
+```sh
+ajar-connectors configure radar-1     # asks, offering the current settings
+ajar-connectors configure radar-1 --transport tcp-client:10.0.0.6:30003
+```
+
+It checks the new transport first, and an MQTT broker by logging in and
+subscribing. With a `client_id` set, that login is not tried while the connector
+runs, since it would cut the connector off. A running connector is restarted; if it does not start, it goes back
+to the old transport. `--transport` replaces every setting, so give them all. A
+transport the invite sets can't be changed here either.
 
 When the connector's keys must never leave this machine, ask for an invite
 instead:
@@ -68,11 +88,12 @@ ajar-connectors join radar-1.invite   # the invite that answers it
 | `request <type> <id>` | makes the keys here and the request file for the operator |
 | `run <type>[@version] <config>` | runs a connector in the foreground with a config file |
 | `start`, `stop`, `logs`, `remove` `<id>` | one instance |
+| `configure <id>` | changes how an instance gets its feed, and restarts it if it runs |
 | `status` | every instance and whether it runs |
 | `check <id>`, `check --config <file> [--consumer <id>]` | the preflight `join` runs |
 
 Every question has a flag, so scripts can pass flags instead. `setup`,
-`install`, `update`, `uninstall`, `join`, `request` and `remove` show a plan
+`install`, `update`, `uninstall`, `join`, `request`, `configure` and `remove` show a plan
 first and ask to continue; `--yes` skips that.
 
 ## Folders

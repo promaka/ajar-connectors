@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The native-feed transport checks: a multicast join, a serial device, a DDS
-//! domain, a pcap capture.
+//! domain, an MQTT login, a pcap capture.
 
 use std::time::Duration;
 
@@ -8,7 +8,7 @@ use ajar_connector_common as common;
 
 use crate::report::Finding;
 
-pub(crate) fn check(
+pub(crate) async fn check(
     out: &mut Vec<Finding>,
     transport: Option<&common::Transport>,
     timeout: Duration,
@@ -48,6 +48,29 @@ pub(crate) fn check(
                 "The connector will fail the same way. Check the domain id and, on a \
                  dual-NIC box, set transport.interface_ip to the address of the NIC \
                  on the DDS network.",
+            )),
+        },
+        // A second session under a set client id would cut the running connector off.
+        #[cfg(feature = "mqtt")]
+        Some(common::Transport::Mqtt(opts)) if connector_runs && opts.client_id.is_some() => out
+            .push(Finding::skip(
+                "transport",
+                format!(
+                    "the login to {} is not tried while the connector runs, since client_id is set",
+                    opts.host
+                ),
+            )),
+        #[cfg(feature = "mqtt")]
+        Some(common::Transport::Mqtt(opts)) => match common::mqtt::probe(opts, timeout).await {
+            Ok(()) => out.push(Finding::ok(
+                "transport",
+                format!("{} accepts the subscription to {}", opts.host, opts.topic),
+            )),
+            Err(e) => out.push(Finding::fail(
+                "transport",
+                format!("{}: {e:#}", opts.host),
+                "The connector will fail the same way. Check the address, the login and \
+                 the topic with whoever runs the broker.",
             )),
         },
         Some(common::Transport::PcapReplay { path, port, .. }) => {

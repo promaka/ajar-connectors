@@ -49,6 +49,8 @@ enum Command {
     Start(instance::StartArgs),
     /// Stop an instance.
     Stop(instance::StopArgs),
+    /// Change how an instance gets its feed, and restart it if it runs.
+    Configure(instance::ConfigureArgs),
     /// Show every instance and whether it runs.
     Status,
     /// Show an instance's log.
@@ -74,6 +76,7 @@ fn main() -> ExitCode {
             Command::Run(args) => instance::run(&ctx, args),
             Command::Start(args) => instance::start(&ctx, &mut prompt, args),
             Command::Stop(args) => instance::stop(&ctx, &mut prompt, args),
+            Command::Configure(args) => instance::configure(&ctx, &mut prompt, args),
             Command::Status => instance::status(&ctx, &mut prompt),
             Command::Logs(args) => instance::logs(&ctx, args),
             Command::Check(args) => instance::check(&ctx, &mut prompt, args),

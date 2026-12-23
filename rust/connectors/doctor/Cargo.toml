@@ -11,10 +11,11 @@ authors.workspace = true
 publish = false
 
 [features]
-# Same default as the serial- and DDS-capable connectors it ships with.
-default = ["serial", "dds"]
+# Every kind a released connector may carry, so its config loads here.
+default = ["serial", "dds", "mqtt"]
 serial = ["ajar-connector-common/serial"]
 dds = ["ajar-connector-common/dds"]
+mqtt = ["ajar-connector-common/mqtt"]
 
 [dependencies]
 ajar-connector-common.workspace = true
