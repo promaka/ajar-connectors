@@ -285,7 +285,12 @@ pub fn configure(ctx: &Context, prompt: &mut Prompt, args: ConfigureArgs) -> any
     let root = ctx.root()?;
     let mut instance = Instance::load(root, &ConnectorId::try_from(args.connector_id)?)?;
     let connector_id = instance.connector_id().clone();
-    let current = instance.changeable_transport()?.clone();
+    instance.check_transport_changeable()?;
+    let current = instance
+        .record
+        .transport
+        .clone()
+        .context("the producer has no transport")?;
     let transport = match &args.transport {
         Some(spec) => ajar_tooling::transport::parse(spec)?,
         None => join::ask_transport(prompt, &connector_id, Some(&current))?,
@@ -305,7 +310,7 @@ pub fn configure(ctx: &Context, prompt: &mut Prompt, args: ConfigureArgs) -> any
         plan.add_step(format!("restart {connector_id}"));
     }
 
-    *instance.changeable_transport()? = transport;
+    instance.record.transport = Some(transport);
     for finding in instance.preflight()? {
         if !["config", "transport"].contains(&finding.step) {
             continue;
@@ -326,7 +331,7 @@ pub fn configure(ctx: &Context, prompt: &mut Prompt, args: ConfigureArgs) -> any
     if running {
         instance.stop(false)?;
         if let Err(e) = instance.start(root) {
-            *instance.changeable_transport()? = current;
+            instance.record.transport = Some(current);
             instance.save_record()?;
             instance.start(root)?;
             return Err(e).with_context(|| {

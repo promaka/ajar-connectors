@@ -278,21 +278,20 @@ pub fn ask_transport(
         ask_mqtt(prompt, &mut transport)?;
         return Ok(transport);
     }
-    let questions: &[(&str, &str)] = match kind {
-        "tcp-client" => &[("connect", "Address of the feed (host:port)")],
-        "tcp-server" | "udp" => &[("bind", "Address to listen on (host:port)")],
+    let questions: &[(&str, &str, Option<&str>)] = match kind {
+        "tcp-client" => &[("connect", "Address of the feed (host:port)", None)],
+        "tcp-server" | "udp" => &[("bind", "Address to listen on (host:port)", None)],
         "udp-multicast" => &[
-            ("bind", "Address to listen on (host:port)"),
-            ("group", "Multicast group"),
+            ("bind", "Address to listen on (host:port)", None),
+            ("group", "Multicast group", None),
         ],
-        "serial" => &[("device", "Serial device")],
-        "file" => &[("path", "File to follow")],
-        "dir" => &[("path", "Folder")],
+        "serial" => &[("device", "Serial device", Some("/dev/ttyUSB0"))],
+        "file" => &[("path", "File to follow", None)],
+        "dir" => &[("path", "Folder", None)],
         other => anyhow::bail!("{other} transports are set with --transport"),
     };
-    let usual = (kind == "serial").then_some("/dev/ttyUSB0");
-    for (key, question) in questions {
-        ask_setting(prompt, &mut transport, key, question, usual)?;
+    for (key, question, default) in questions {
+        ask_setting(prompt, &mut transport, key, question, *default)?;
     }
     if kind == "serial" {
         let baud = transport
@@ -327,15 +326,15 @@ fn ask_mqtt(prompt: &mut Prompt, transport: &mut Map<String, Value>) -> anyhow::
     Ok(())
 }
 
-/// Asks for one text setting, offering the value `transport` has, else `usual`.
+/// Asks for one text setting, offering the value `transport` has, else `default`.
 fn ask_setting(
     prompt: &mut Prompt,
     transport: &mut Map<String, Value>,
     key: &str,
     question: &str,
-    usual: Option<&str>,
+    default: Option<&str>,
 ) -> anyhow::Result<()> {
-    let offered = transport.get(key).and_then(Value::as_str).or(usual);
+    let offered = transport.get(key).and_then(Value::as_str).or(default);
     let answer = prompt.ask(question, "--transport", offered)?;
     transport.insert(key.to_owned(), answer.into());
     Ok(())

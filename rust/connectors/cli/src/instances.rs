@@ -151,10 +151,9 @@ impl Instance {
         self.save_record()
     }
 
-    /// The producer's transport, when it was set on this machine and not by the invite.
-    pub fn changeable_transport(
-        &mut self,
-    ) -> anyhow::Result<&mut serde_json::Map<String, serde_json::Value>> {
+    /// Fails unless the transport was set on this machine: a consumer has none, and one from the
+    /// invite is the operator's to change.
+    pub fn check_transport_changeable(&self) -> anyhow::Result<()> {
         let connector_id = self.record.invite.connector_id();
         match &self.record.invite {
             Invite::Consumer(_) => anyhow::bail!(
@@ -165,11 +164,7 @@ impl Instance {
                 "the invite sets {connector_id}'s transport: ask the operator for an invite \
                  without one"
             ),
-            Invite::Producer(_) => self
-                .record
-                .transport
-                .as_mut()
-                .context("the producer has no transport"),
+            Invite::Producer(_) => Ok(()),
         }
     }
 

@@ -61,11 +61,10 @@ ajar-connectors configure radar-1     # asks, offering the current settings
 ajar-connectors configure radar-1 --transport tcp-client:10.0.0.6:30003
 ```
 
-It checks the new transport first, and an MQTT broker by logging in and
-subscribing. With a `client_id` set, that login is not tried while the connector
-runs, since it would cut the connector off. A running connector is restarted; if it does not start, it goes back
-to the old transport. `--transport` replaces every setting, so give them all. A
-transport the invite sets can't be changed here either.
+It checks the new transport first. A running connector is restarted; if it does
+not start, it goes back to the old transport. `--transport` replaces every
+setting, so give them all. A transport the invite sets can't be changed here
+either.
 
 When the connector's keys must never leave this machine, ask for an invite
 instead:
