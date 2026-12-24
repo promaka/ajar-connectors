@@ -256,7 +256,6 @@ enum TransportKind {
     Serial,
     File,
     Dir,
-    Other,
 }
 
 /// Asks how a producer gets its feed. The answers offered are `current`'s when it has the kind
@@ -285,14 +284,11 @@ pub fn ask_transport(
             "read the files dropped in a folder (dir)",
             TransportKind::Dir,
         ),
-        MenuOption::unavailable(
-            "exec, stdin, http-server, pcap-replay, dds, ws-client or rest-poll",
-            TransportKind::Other,
-            "set it with --transport",
-        ),
     ];
     let question = format!("How does {connector_id} get its feed?");
-    let kind = *prompt.choose(&question, "--transport", &options)?;
+    let others = "Set exec, stdin, http-server, pcap-replay, dds, ws-client and rest-poll with \
+                  `--transport`.";
+    let kind = *prompt.choose_explained(&question, Some(others), "--transport", &options)?;
     let kind_name = serde_json::to_value(kind)?;
     let mut transport = current
         .filter(|current| current.get("kind") == Some(&kind_name))
@@ -320,7 +316,6 @@ pub fn ask_transport(
         }
         TransportKind::File => vec![ask("path", "File to follow", None)?],
         TransportKind::Dir => vec![ask("path", "Folder", None)?],
-        TransportKind::Other => anyhow::bail!("other transports are set with --transport"),
     };
     for (key, value) in settings {
         transport.insert(key.to_owned(), value);
