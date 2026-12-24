@@ -244,6 +244,21 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
     Ok(())
 }
 
+/// The transports the menu offers.
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum TransportKind {
+    TcpClient,
+    TcpServer,
+    Udp,
+    UdpMulticast,
+    Mqtt,
+    Serial,
+    File,
+    Dir,
+    Other,
+}
+
 /// Asks how a producer gets its feed. The answers offered are `current`'s when it has the kind
 /// chosen, and its settings that no question covers are kept. The kinds with more settings than
 /// a few questions are set with `--transport`.
@@ -253,93 +268,108 @@ pub fn ask_transport(
     current: Option<&Map<String, Value>>,
 ) -> anyhow::Result<Map<String, Value>> {
     let options = [
-        MenuOption::available("connect to a feed (tcp-client)", "tcp-client"),
-        MenuOption::available("accept feeds that connect here (tcp-server)", "tcp-server"),
-        MenuOption::available("receive datagrams (udp)", "udp"),
-        MenuOption::available("join a multicast group (udp-multicast)", "udp-multicast"),
-        MenuOption::available("subscribe to an MQTT broker (mqtt)", "mqtt"),
-        MenuOption::available("read a serial port (serial)", "serial"),
-        MenuOption::available("follow a file (file)", "file"),
-        MenuOption::available("read the files dropped in a folder (dir)", "dir"),
+        MenuOption::available("connect to a feed (tcp-client)", TransportKind::TcpClient),
+        MenuOption::available(
+            "accept feeds that connect here (tcp-server)",
+            TransportKind::TcpServer,
+        ),
+        MenuOption::available("receive datagrams (udp)", TransportKind::Udp),
+        MenuOption::available(
+            "join a multicast group (udp-multicast)",
+            TransportKind::UdpMulticast,
+        ),
+        MenuOption::available("subscribe to an MQTT broker (mqtt)", TransportKind::Mqtt),
+        MenuOption::available("read a serial port (serial)", TransportKind::Serial),
+        MenuOption::available("follow a file (file)", TransportKind::File),
+        MenuOption::available(
+            "read the files dropped in a folder (dir)",
+            TransportKind::Dir,
+        ),
         MenuOption::unavailable(
             "exec, stdin, http-server, pcap-replay, dds, ws-client or rest-poll",
-            "other",
+            TransportKind::Other,
             "set it with --transport",
         ),
     ];
     let question = format!("How does {connector_id} get its feed?");
     let kind = *prompt.choose(&question, "--transport", &options)?;
+    let kind_name = serde_json::to_value(kind)?;
     let mut transport = current
-        .filter(|current| current.get("kind").and_then(Value::as_str) == Some(kind))
+        .filter(|current| current.get("kind") == Some(&kind_name))
         .cloned()
         .unwrap_or_default();
-    transport.insert("kind".to_owned(), kind.into());
-    if kind == "mqtt" {
-        ask_mqtt(prompt, &mut transport)?;
-        return Ok(transport);
-    }
-    let questions: &[(&str, &str, Option<&str>)] = match kind {
-        "tcp-client" => &[("connect", "Address of the feed (host:port)", None)],
-        "tcp-server" | "udp" => &[("bind", "Address to listen on (host:port)", None)],
-        "udp-multicast" => &[
-            ("bind", "Address to listen on (host:port)", None),
-            ("group", "Multicast group", None),
+    transport.insert("kind".to_owned(), kind_name);
+    let mut ask = |key, question, default| ask_setting(prompt, &transport, key, question, default);
+    let settings = match kind {
+        TransportKind::TcpClient => vec![ask("connect", "Address of the feed (host:port)", None)?],
+        TransportKind::TcpServer | TransportKind::Udp => {
+            vec![ask("bind", "Address to listen on (host:port)", None)?]
+        }
+        TransportKind::UdpMulticast => vec![
+            ask("bind", "Address to listen on (host:port)", None)?,
+            ask("group", "Multicast group", None)?,
         ],
-        "serial" => {
-            let device = Some("/dev/ttyUSB0");
-            ask_setting(prompt, &mut transport, "device", "Serial device", device)?;
+        TransportKind::Mqtt => ask_mqtt(prompt, &mut transport)?,
+        TransportKind::Serial => {
+            let device = ask("device", "Serial device", Some("/dev/ttyUSB0"))?;
             let baud = transport
                 .get("baud")
                 .map_or("38400".to_owned(), Value::to_string);
             let baud: u32 = prompt.ask_parsed("Baud rate", "--transport", Some(&baud))?;
-            transport.insert("baud".to_owned(), baud.into());
-            return Ok(transport);
+            vec![device, ("baud", baud.into())]
         }
-        "file" => &[("path", "File to follow", None)],
-        "dir" => &[("path", "Folder", None)],
-        other => anyhow::bail!("{other} transports are set with --transport"),
+        TransportKind::File => vec![ask("path", "File to follow", None)?],
+        TransportKind::Dir => vec![ask("path", "Folder", None)?],
+        TransportKind::Other => anyhow::bail!("other transports are set with --transport"),
     };
-    for (key, question, default) in questions {
-        ask_setting(prompt, &mut transport, key, question, *default)?;
+    for (key, value) in settings {
+        transport.insert(key.to_owned(), value);
     }
     Ok(transport)
 }
 
-fn ask_mqtt(prompt: &mut Prompt, transport: &mut Map<String, Value>) -> anyhow::Result<()> {
+/// Asks for the MQTT settings, and removes the ones the answers rule out from `transport`.
+fn ask_mqtt(
+    prompt: &mut Prompt,
+    transport: &mut Map<String, Value>,
+) -> anyhow::Result<Vec<(&'static str, Value)>> {
     let known = transport.contains_key("host");
-    ask_setting(prompt, transport, "host", "Broker (host:port)", None)?;
-    ask_setting(prompt, transport, "topic", "Topic, wildcards allowed", None)?;
+    let mut settings = vec![
+        ask_setting(prompt, transport, "host", "Broker (host:port)", None)?,
+        ask_setting(prompt, transport, "topic", "Topic, wildcards allowed", None)?,
+    ];
     let tls =
         !known || transport.contains_key("tls_ca") || transport.get("tls") == Some(&true.into());
     let tls = prompt.ask_yes_no("Connect over TLS?", "--transport", tls)?;
-    transport.insert("tls".to_owned(), tls.into());
+    settings.push(("tls", tls.into()));
     if !tls {
         transport.remove("tls_ca");
     }
     let login = !known || transport.contains_key("username");
     if prompt.ask_yes_no("Does the broker ask for a login?", "--transport", login)? {
-        ask_setting(prompt, transport, "username", "Username", None)?;
         let question = "File holding the password (full path)";
-        ask_setting(prompt, transport, "password_file", question, None)?;
+        settings.extend([
+            ask_setting(prompt, transport, "username", "Username", None)?,
+            ask_setting(prompt, transport, "password_file", question, None)?,
+        ]);
     } else {
         transport.remove("username");
         transport.remove("password_file");
     }
-    Ok(())
+    Ok(settings)
 }
 
 /// Asks for one text setting, offering the value `transport` has, else `default`.
 fn ask_setting(
     prompt: &mut Prompt,
-    transport: &mut Map<String, Value>,
-    key: &str,
+    transport: &Map<String, Value>,
+    key: &'static str,
     question: &str,
     default: Option<&str>,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<(&'static str, Value)> {
     let offered = transport.get(key).and_then(Value::as_str).or(default);
     let answer = prompt.ask(question, "--transport", offered)?;
-    transport.insert(key.to_owned(), answer.into());
-    Ok(())
+    Ok((key, answer.into()))
 }
 
 /// The transport as `--transport` writes it: its kind, then its settings.
