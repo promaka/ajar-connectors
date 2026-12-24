@@ -285,20 +285,22 @@ pub fn ask_transport(
             ("bind", "Address to listen on (host:port)", None),
             ("group", "Multicast group", None),
         ],
-        "serial" => &[("device", "Serial device", Some("/dev/ttyUSB0"))],
+        "serial" => {
+            let device = Some("/dev/ttyUSB0");
+            ask_setting(prompt, &mut transport, "device", "Serial device", device)?;
+            let baud = transport
+                .get("baud")
+                .map_or("38400".to_owned(), Value::to_string);
+            let baud: u32 = prompt.ask_parsed("Baud rate", "--transport", Some(&baud))?;
+            transport.insert("baud".to_owned(), baud.into());
+            return Ok(transport);
+        }
         "file" => &[("path", "File to follow", None)],
         "dir" => &[("path", "Folder", None)],
         other => anyhow::bail!("{other} transports are set with --transport"),
     };
     for (key, question, default) in questions {
         ask_setting(prompt, &mut transport, key, question, *default)?;
-    }
-    if kind == "serial" {
-        let baud = transport
-            .get("baud")
-            .map_or("38400".to_owned(), Value::to_string);
-        let baud: u32 = prompt.ask_parsed("Baud rate", "--transport", Some(&baud))?;
-        transport.insert("baud".to_owned(), baud.into());
     }
     Ok(transport)
 }
