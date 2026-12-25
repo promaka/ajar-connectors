@@ -9,7 +9,7 @@ We take reports seriously and appreciate responsible disclosure.
 
 **Do not open a public GitHub issue for a security vulnerability.**
 
-Report privately via **GitHub private vulnerability reporting** — the
+Report privately via **GitHub private vulnerability reporting**: the
 **Security → Report a vulnerability** tab on this repository. (Maintainers:
 enable it under Settings → Code security → Private vulnerability reporting.)
 
@@ -28,8 +28,8 @@ any public disclosure.
 ## What's in scope
 
 - The signing / seal path (`seal`, key handling) in any language SDK.
-- The canonical-encoding path (`canonical_bytes`, `EventBuilder` invariants) —
-  in particular anything that could make two SDKs disagree on bytes, or let a
+- The canonical-encoding path (`canonical_bytes`, `EventBuilder` invariants), in
+  particular anything that could make two SDKs disagree on bytes, or let a
   non-canonical event pass `build()`.
 - The vendored contract integrity checks ([scripts/check-contract.sh](scripts/check-contract.sh))
   and golden vectors.
@@ -38,10 +38,10 @@ any public disclosure.
 
 ## What's out of scope
 
-- **Ajar Core** (verification, policy, ontology, storage) — that lives in the
+- **Ajar Core** (verification, policy, ontology, storage). It lives in the
   private `promaka/ajar` repo; report Core issues through that project.
 - The **published conformance seed** (`0x47…`). It is intentionally public
-  and documented as test-only — using them to sign is operator/connector
+  and documented as test-only. Using it to sign is operator/connector
   misconfiguration, not a vulnerability in the SDK. Production connectors must
   load their own secret seed (see [Make your own keys](docs/deploy.md#make-your-own-keys)).
 - Vulnerabilities in third-party dependencies should generally be reported
@@ -54,7 +54,7 @@ any public disclosure.
   never commit it. The SDK takes the key by reference and never logs or serializes
   it. In Kubernetes, inject it as a read-only file from a Secret (see
   [deploy/helm/connector](deploy/helm/connector/)), not as an env value.
-- Only the **public** key leaves your control — it goes in the connector profile
+- Only the **public** key leaves your machine. It goes in the connector profile
   you register with the operator.
 
 ## Key material
@@ -67,7 +67,7 @@ One published constant exists: the conformance test seed (32 bytes of 0x47) in
 `vendor/contract/vectors.json`. Byte-exact golden vectors require every SDK to
 sign with the same seed, the same practice as RFC 8032's published test
 vectors. It authorises nothing: no production registry will ever contain its
-public half. Every other key in the system is minted where it runs — the demo
+public half. Every other key in the system is minted where it runs: the demo
 stack mints a fresh keypair at startup, dry-run modes mint an ephemeral
 throwaway per run, and production seeds are operator-generated.
 

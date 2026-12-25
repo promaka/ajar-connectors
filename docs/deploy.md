@@ -131,8 +131,8 @@ docker run \
 
 Start `asterix.toml` from the connector's `<name>.example.toml`, with
 `signing_key_path = "/etc/ajar/seed"`. The image runs as user 65532, which must be
-able to read both files: `sudo chown 65532 radar-1.seed`. For certificates, mount them too and set `AJAR_TLS_CA`,
-`AJAR_TLS_CERT` and `AJAR_TLS_KEY` to their paths.
+able to read both files: `sudo chown 65532 radar-1.seed`. For certificates, mount
+them too and set `AJAR_TLS_CA`, `AJAR_TLS_CERT` and `AJAR_TLS_KEY` to their paths.
 
 ## Kubernetes
 

@@ -2,9 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Every SDK manifest ships the same version, because the SDKs implement one
-# contract and are released together as the tag vX.Y.Z. A drifting manifest
-# publishes a package whose number means nothing — the Python SDK sat at 0.1.0
-# through five releases of everything else.
+# contract and are released together as the tag vX.Y.Z.
 #
 # Connectors are not checked here: each carries its own version and is released
 # on its own tag (scripts/release-target.sh guards those).

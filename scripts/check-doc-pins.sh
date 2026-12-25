@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Every install instruction must pin the SDK version being released. A vendor who
-# follows a stale pin gets an SDK from an earlier ontology and their events are
-# silently discarded downstream, so this is checked before a release is cut.
+# follows a stale pin gets an SDK from an earlier ontology and Ajar may not
+# recognise their attributes.
 #
 # Usage:  scripts/check-doc-pins.sh [version]   (default: the SDK, rust/Cargo.toml)
 set -euo pipefail

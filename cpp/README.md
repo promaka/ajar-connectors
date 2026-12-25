@@ -2,12 +2,12 @@
 # ajar-connector (C++)
 
 The C++ build of the Ajar connector SDK. Same contract, same canonical bytes,
-same golden vectors as the Rust/Go/Python SDKs — proven by the conformance gate
+same golden vectors as the Rust/Go/Python SDKs, checked by the conformance test
 ([conformance/golden_vectors.cpp](conformance/golden_vectors.cpp)). Crypto is
 vendored (Monocypher Ed25519), so there is **no system crypto dependency**.
 
-The public API is one header: [`include/ajar/connector.hpp`](include/ajar/connector.hpp)
-— `EventBuilder`, `canonical_bytes`, `seal`, `SigningKey`, `ConnectorProfile`.
+The public API is one header: [`include/ajar/connector.hpp`](include/ajar/connector.hpp),
+with `EventBuilder`, `canonical_bytes`, `seal`, `SigningKey` and `ConnectorProfile`.
 
 ## Prerequisites
 
@@ -22,7 +22,7 @@ sudo apt-get install -y cmake build-essential protobuf-compiler libprotobuf-dev
 brew install cmake protobuf
 ```
 
-(The embedded path uses vendored nanopb and needs no libprotobuf — see below.)
+(The embedded path uses vendored nanopb and needs no libprotobuf, see below.)
 
 ## Build & test
 
@@ -37,7 +37,7 @@ hash in [`../vendor/contract/vectors.json`](../vendor/contract/vectors.json).
 
 ## Use it in your own connector
 
-### Option A — `find_package` (recommended for separate projects)
+### Option A: `find_package` (recommended for separate projects)
 
 Install the SDK once, then consume it idiomatically:
 
@@ -55,7 +55,7 @@ add_executable(my_connector main.cpp)
 target_link_libraries(my_connector PRIVATE ajar_connector::ajar_connector)
 ```
 
-### Option B — `add_subdirectory` (vendoring this repo into yours)
+### Option B: `add_subdirectory` (vendoring this repo into yours)
 
 No install step; point at the `cpp/` directory:
 
@@ -73,7 +73,7 @@ Both options expose the **same** target name, `ajar_connector::ajar_connector`.
 #include <array>
 
 int main() {
-  // STEP 1 — map your record into a canonical Event (the only Ajar-specific code).
+  // Map your record into an event.
   ajar::Event event = ajar::EventBuilder("acme-radar-1", "mim:aircraft")
                           .new_id()                  // UUIDv7
                           .now()                     // RFC 3339 observation time
@@ -81,13 +81,13 @@ int main() {
                           .confidence(0.9)
                           .build();                  // throws ajar::BuildError on bad input
 
-  // STEP 2+3 — canonical encode and seal with your key.
+  // Encode it and sign it with your key.
   std::string canonical = ajar::canonical_bytes(event);
-  std::array<std::uint8_t, 32> seed = load_seed();   // 32 bytes — see below
+  std::array<std::uint8_t, 32> seed = load_seed();   // 32 bytes, see below
   ajar::SigningKey key = ajar::SigningKey::from_seed(seed);
   std::vector<std::uint8_t> sealed = ajar::seal(canonical, key);  // 64-byte sig ++ canonical
 
-  // STEP 4 — publish `sealed` to ajar.ingest.<source_id> (see the streaming example).
+  // Publish `sealed` to ajar.ingest.<source_id> (see the streaming example).
 }
 ```
 
@@ -120,8 +120,8 @@ shows the full cnats path: when `AJAR_TLS_CA` / `AJAR_TLS_CERT` / `AJAR_TLS_KEY`
 are set it calls `natsOptions_SetSecure(true)`, `LoadCATrustedCertificates(ca)`,
 and `LoadCertificatesChain(cert, key)` against a `tls://<host>:443` endpoint.
 
-**Fastest start: copy [examples/connector_template.cpp](examples/connector_template.cpp)**
-— the minimal copy-me template. Edit the two spots marked `EDIT 1` (your record)
+**Fastest start: copy [examples/connector_template.cpp](examples/connector_template.cpp)**.
+Edit the two spots marked `EDIT 1` (your record)
 and `EDIT 2` (the mapping), build, and run:
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j

@@ -40,7 +40,7 @@ jobs:
             type=semver,pattern={{version}}
           labels: |
             org.opencontainers.image.title=ajar connector (reference image)
-            org.opencontainers.image.description=REFERENCE / EXAMPLE ONLY — not for production
+            org.opencontainers.image.description=Reference example only, not for production
             ajar.reference-only=true
       - id: build
         uses: docker/build-push-action@v7

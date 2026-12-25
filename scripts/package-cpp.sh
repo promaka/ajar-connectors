@@ -3,9 +3,7 @@
 #
 # Package the C++ SDK as a self-contained source tarball.
 #
-# The extracted tree builds on its own — the vendored contract travels with it,
-# so a consumer needs CMake, a compiler and protoc, and nothing from this
-# repository. That is the point: an air-gapped site can take one file.
+# The extracted tree builds on its own, with CMake, a compiler and protoc.
 #
 # Usage:  scripts/package-cpp.sh <version> [outdir]
 set -euo pipefail

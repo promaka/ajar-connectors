@@ -360,10 +360,8 @@ cat > "$dir/src/main.rs" <<EOF
 // SPDX-License-Identifier: Apache-2.0
 //! <Your format> ingress connector.
 //!
-//! All the moving parts — config, key, mTLS NATS, the transport, the
-//! seal-and-publish loop, health, shutdown — live in \`ajar_connector_common\`.
-//! This binary is only the wiring: read config, build the parser, open the
-//! transport, run.
+//! Reads the config, builds the parser, opens the transport and runs.
+//! \`ajar_connector_common\` does the rest.
 
 use ajar_connector_common::{open_source, run, Config};
 use ajar_${snake}::${pascal}Parser;
@@ -426,7 +424,7 @@ nats_url = "nats://127.0.0.1:4222"
 subject_prefix = "ajar.ingest"
 
 # The connector's own Ed25519 signing seed: 32 raw bytes, or a 64-char hex file.
-# Secret — never commit it, never share it.
+# Secret: never commit or share it.
 signing_key_path = "./$name-1.seed"
 
 # Hostility to stamp on a feed that carries none. Leave unset to assert nothing.
@@ -509,7 +507,7 @@ cat <<EOF
 created rust/connectors/$name  (crate $crate)
 
   src/$snake.rs
-      the parser: edit decode() and to_event(), keep the tests honest
+      the parser: edit decode() and to_event(), and update the tests
   src/main.rs
       the wiring; no changes needed
   $name.example.toml

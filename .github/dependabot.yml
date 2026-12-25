@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Dependency + Actions updates. Monthly, and GROUPED so each ecosystem opens at
-# most ONE pull request per run (not one per dependency) — keeps the noise low.
+# Dependency and Actions updates, monthly, one grouped pull request per ecosystem.
 version: 2
 updates:
   - package-ecosystem: cargo

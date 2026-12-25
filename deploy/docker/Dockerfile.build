@@ -1,13 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# Parameterized production connector image — build ANY connector by package name,
-# distroless + non-root. Used by .github/workflows/release-connector.yml and
+# Production image for any connector, by package name. Distroless and non-root. Used by .github/workflows/release-connector.yml and
 # deploy/release.sh.
 #
-# Multi-arch by TRUE CROSS-COMPILATION, not QEMU: the build stage is pinned to the
-# runner's native arch ($BUILDPLATFORM) and cross-compiles to the target arch, so
-# an arm64 image (AWS Graviton validation box, Raspberry Pi SDR) builds at native
-# speed on an amd64 runner instead of under slow emulation.
+# The build stage runs on the builder's own arch and cross-compiles to the target
+# arch, so an arm64 image builds on an amd64 runner without emulation.
 #
 #   docker build -f deploy/docker/Dockerfile.build \
 #     --build-arg WSDIR=rust/connectors --build-arg PKG=ajar-tak-egress \
@@ -15,12 +12,10 @@
 #     -t ghcr.io/promaka/ajar-connector-tak-egress:0.6.5 .
 #
 # For a specific arch, add `--platform linux/arm64` (buildx). Bare `docker build`
-# targets the host arch, which cross-compiles to itself — same path, no emulation.
+# targets the host arch.
 ARG WSDIR=rust/connectors
 ARG PKG=tak-egress
 
-# $BUILDPLATFORM pins this stage to the runner's native arch; we cross-compile to
-# $TARGETARCH rather than running the compiler under emulation.
 FROM --platform=$BUILDPLATFORM rust:1.99.1-bookworm AS build
 ARG WSDIR
 ARG PKG
