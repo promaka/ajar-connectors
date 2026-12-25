@@ -151,23 +151,6 @@ impl Instance {
         self.save_record()
     }
 
-    /// Fails unless the transport was set on this machine: a consumer has none, and one from the
-    /// invite is the operator's to change.
-    pub fn check_transport_changeable(&self) -> anyhow::Result<()> {
-        let connector_id = self.record.invite.connector_id();
-        match &self.record.invite {
-            Invite::Consumer(_) => anyhow::bail!(
-                "{connector_id} is a consumer, which has no transport: change where it delivers \
-                 with `ajar-connectors start {connector_id} --target <target>`"
-            ),
-            Invite::Producer(p) if p.transport.is_some() => anyhow::bail!(
-                "the invite sets {connector_id}'s transport: ask the operator for an invite \
-                 without one"
-            ),
-            Invite::Producer(_) => Ok(()),
-        }
-    }
-
     pub fn save_record(&self) -> anyhow::Result<()> {
         // Written beside the record and renamed over it, so a crash never leaves half a file.
         let record_path = self.dir.join(RECORD_FILE);
@@ -208,6 +191,11 @@ impl Instance {
 
     pub fn connector_id(&self) -> &ConnectorId {
         self.record.invite.connector_id()
+    }
+
+    /// The connector's own options, which the user edits.
+    pub fn settings_path(&self) -> PathBuf {
+        self.dir.join(SETTINGS_FILE)
     }
 
     pub fn log_path(&self) -> PathBuf {
@@ -318,7 +306,7 @@ impl Instance {
 
     /// Writes `config.toml` from `settings.toml` and the invite, and returns its path.
     fn write_connector_config(&self) -> anyhow::Result<PathBuf> {
-        let settings_path = self.dir.join(SETTINGS_FILE);
+        let settings_path = self.settings_path();
         let settings_text = std::fs::read_to_string(&settings_path)
             .with_context(|| format!("reading {}", settings_path.display()))?;
         let settings: Table = toml::from_str(&settings_text)

@@ -11,7 +11,8 @@ version follows semver (see CONTRIBUTING.md, "Releases").
 
 ### Added
 
-- `configure` changes how an instance gets its feed and restarts it.
+- `settings` shows what an instance is set to, changes where it gets its feed or where
+  it delivers, and restarts it.
 - `join` offers MQTT and asks for its topic, TLS and broker login. The check logs
   in to the broker and subscribes.
 

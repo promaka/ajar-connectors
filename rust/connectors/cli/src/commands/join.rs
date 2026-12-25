@@ -103,11 +103,7 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
         Invite::Producer(_) => args.target,
         Invite::Consumer(_) => match args.target {
             Some(target) => Some(target),
-            None => Some(prompt.ask(
-                &format!("Where does {connector_id} deliver to (a URL or host:port)"),
-                "--target",
-                None,
-            )?),
+            None => Some(ask_target(prompt, connector_id, None)?),
         },
     };
     let transport = match &invite {
@@ -244,6 +240,15 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
     Ok(())
 }
 
+pub fn ask_target(
+    prompt: &mut Prompt,
+    connector_id: &ConnectorId,
+    current: Option<&str>,
+) -> anyhow::Result<String> {
+    let question = format!("Where does {connector_id} deliver to (a URL or host:port)");
+    Ok(prompt.ask(&question, "--target", current)?)
+}
+
 /// The transports the menu offers.
 #[derive(Clone, Copy, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -367,13 +372,16 @@ fn ask_setting(
     Ok((key, answer.into()))
 }
 
-/// The transport as `--transport` writes it: its kind, then its settings.
+/// The transport as `--transport` writes it: its kind, then its settings, without the values
+/// that can hold a secret.
 pub fn describe(transport: &Map<String, Value>) -> String {
+    const SECRET_KEYS: [&str; 5] = ["token", "headers", "auth_header", "body", "subscribe"];
     let settings =
         transport
             .iter()
             .filter(|(key, _)| *key != "kind")
             .map(|(key, value)| match value {
+                _ if SECRET_KEYS.contains(&key.as_str()) => format!("{key}=(hidden)"),
                 Value::String(text) => format!("{key}={text}"),
                 other => format!("{key}={other}"),
             });
@@ -451,6 +459,16 @@ mod tests {
     use super::*;
     use crate::instances::Instance;
     use crate::testutil::{machine, producer, request_keys, write_answer, Machine};
+
+    #[test]
+    fn describe_hides_secrets() {
+        let spec = "kind=http-server,bind=0.0.0.0:8080,token=s3cret";
+        let transport = ajar_tooling::transport::parse(spec).unwrap();
+        assert_eq!(
+            describe(&transport),
+            "http-server bind=0.0.0.0:8080 token=(hidden)"
+        );
+    }
 
     /// A producer whose bus nothing listens on, so the preflight's network steps fail.
     fn on_a_closed_bus() -> Invite {

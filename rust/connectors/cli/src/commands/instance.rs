@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The commands on instances and their connectors: `run`, `start`, `stop`, `status`, `logs`,
-//! `check`, `configure` and `remove`.
+//! `check` and `remove`.
 
 use std::fs::File;
 use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
@@ -15,7 +15,6 @@ use ajar_tooling::prompt::{Plan, Prompt};
 use ajar_tooling::releases::Platform;
 use anyhow::Context as _;
 
-use crate::commands::join;
 use crate::connectors::{ConnectorVersion, Location, Overview};
 use crate::context::Context;
 use crate::instances::{Instance, ProcessState};
@@ -69,18 +68,6 @@ pub struct CheckArgs {
     /// The connector ID of a consumer config given with --config.
     #[arg(long, requires = "config")]
     pub consumer: Option<String>,
-}
-
-#[derive(Debug, clap::Args)]
-pub struct ConfigureArgs {
-    pub connector_id: String,
-    /// The new transport, such as kind=mqtt,host=broker:8883,topic=tracks/#,tls=true. Without
-    /// it, configure asks, offering the current settings.
-    #[arg(long)]
-    pub transport: Option<String>,
-    /// Skip the confirmation.
-    #[arg(long)]
-    pub yes: bool,
 }
 
 #[derive(Debug, clap::Args)]
@@ -281,68 +268,6 @@ pub fn check(ctx: &Context, prompt: &mut Prompt, args: CheckArgs) -> anyhow::Res
     Ok(())
 }
 
-pub fn configure(ctx: &Context, prompt: &mut Prompt, args: ConfigureArgs) -> anyhow::Result<()> {
-    let root = ctx.root()?;
-    let mut instance = Instance::load(root, &ConnectorId::try_from(args.connector_id)?)?;
-    let connector_id = instance.connector_id().clone();
-    instance.check_transport_changeable()?;
-    let current = instance
-        .record
-        .transport
-        .clone()
-        .context("the producer has no transport")?;
-    let transport = match &args.transport {
-        Some(spec) => ajar_tooling::transport::parse(spec)?,
-        None => join::ask_transport(prompt, &connector_id, Some(&current))?,
-    };
-    if transport == current {
-        prompt.note("That is the current transport: nothing was changed.")?;
-        return Ok(());
-    }
-    let running = matches!(instance.state()?, ProcessState::Running(_));
-    let mut plan = Plan::default();
-    plan.add_step(format!(
-        "change {connector_id} from {} to {}",
-        join::describe(&current),
-        join::describe(&transport)
-    ));
-    if running {
-        plan.add_step(format!("restart {connector_id}"));
-    }
-
-    instance.record.transport = Some(transport);
-    for finding in instance.preflight()? {
-        if !["config", "transport"].contains(&finding.step) {
-            continue;
-        }
-        match finding.status {
-            Status::Ok => {}
-            Status::Warn | Status::Skip => prompt.note(&finding.detail)?,
-            Status::Fail => {
-                anyhow::bail!("{}: {}\nNothing was changed.", finding.step, finding.detail)
-            }
-        }
-    }
-    if !prompt.confirm(&plan, args.yes)? {
-        prompt.note("Nothing was changed.")?;
-        return Ok(());
-    }
-    instance.save_record()?;
-    if running {
-        instance.stop(false)?;
-        if let Err(e) = instance.start(root) {
-            instance.record.transport = Some(current);
-            instance.save_record()?;
-            instance.start(root)?;
-            return Err(e).with_context(|| {
-                format!("{connector_id} did not start, and runs with its old transport again")
-            });
-        }
-    }
-    prompt.say(&format!("Changed {connector_id}."))?;
-    Ok(())
-}
-
 pub fn remove(ctx: &Context, prompt: &mut Prompt, args: RemoveArgs) -> anyhow::Result<()> {
     prompt.say(&format!("Removing {}...", args.connector_id))?;
     let root = ctx.root()?;
@@ -372,10 +297,7 @@ pub fn remove(ctx: &Context, prompt: &mut Prompt, args: RemoveArgs) -> anyhow::R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instances::StagedInstance;
     use crate::testutil::{create, machine, producer, write_invite, Machine};
-    use ajar_tooling::transport::parse;
-    use serde_json::{Map, Value};
 
     #[test]
     fn producer_given_a_target_keeps_its_version() {
@@ -398,112 +320,5 @@ mod tests {
         assert!(err.to_string().contains("no target"), "{err}");
         let instance = Instance::load(ctx.root().unwrap(), producer().connector_id()).unwrap();
         assert_eq!(instance.record.version, version);
-    }
-
-    fn producer_with_transport(set_by_invite: bool, spec: &str) -> (tempfile::TempDir, Context) {
-        let machine = machine();
-        let mut invite = producer();
-        if let Invite::Producer(p) = &mut invite {
-            p.transport = set_by_invite.then(|| parse(spec).unwrap());
-        }
-        let invite = write_invite(&machine, &invite);
-        let mut staged = StagedInstance::stage(&machine.root, &invite).unwrap();
-        let version = ConnectorVersion::try_from("0.6.7".to_owned()).unwrap();
-        staged
-            .prepare(
-                &machine.root,
-                version,
-                None,
-                Some(parse(spec).unwrap()),
-                None,
-            )
-            .unwrap();
-        staged.commit().unwrap();
-        let Machine { tmp, root } = machine;
-        let ctx = Context::in_root(root, tmp.path().to_path_buf());
-        (tmp, ctx)
-    }
-
-    fn configure_to(ctx: &Context, spec: &str) -> anyhow::Result<()> {
-        let args = ConfigureArgs {
-            connector_id: "radar-1".into(),
-            transport: Some(spec.into()),
-            yes: true,
-        };
-        configure(ctx, &mut Prompt::terminal(), args)
-    }
-
-    fn transport(ctx: &Context) -> Map<String, Value> {
-        Instance::load(ctx.root().unwrap(), producer().connector_id())
-            .unwrap()
-            .record
-            .transport
-            .unwrap()
-    }
-
-    #[test]
-    fn configure_replaces_every_setting_of_the_old_transport() {
-        let old = "kind=mqtt,host=127.0.0.1:1,topic=t,tls=true,username=u,password_file=/p";
-        let (_tmp, ctx) = producer_with_transport(false, old);
-        configure_to(&ctx, "udp:127.0.0.1:0").unwrap();
-        assert_eq!(transport(&ctx), parse("udp:127.0.0.1:0").unwrap());
-    }
-
-    #[test]
-    fn configure_keeps_a_transport_whose_replacement_fails_the_check() {
-        let (_tmp, ctx) = producer_with_transport(false, "udp:127.0.0.1:0");
-        for (spec, step) in [
-            ("kind=mqtt,host=127.0.0.1:1,topic=t", "transport: "),
-            ("kind=mqtt,host=127.0.0.1:1,topik=t", "config: "),
-        ] {
-            let err = configure_to(&ctx, spec).unwrap_err();
-            assert!(err.to_string().starts_with(step), "{err}");
-            assert_eq!(transport(&ctx), parse("udp:127.0.0.1:0").unwrap());
-        }
-    }
-
-    #[test]
-    fn configure_cannot_change_a_transport_the_invite_sets() {
-        let (_tmp, ctx) = producer_with_transport(true, "udp:127.0.0.1:0");
-        let err = configure_to(&ctx, "udp:127.0.0.1:1").unwrap_err();
-        assert!(err.to_string().contains("the invite sets"), "{err}");
-    }
-
-    /// Starts a fake connector that exits when its config names port 2, configures it to `spec`
-    /// and returns the outcome with its pid before and after.
-    #[cfg(target_os = "linux")]
-    fn configure_running(ctx: &Context, spec: &str) -> (anyhow::Result<()>, u32, u32) {
-        let root = ctx.root().unwrap();
-        let body = "grep -q 127.0.0.1:2 \"$1\" && exit 3\nwhile :; do sleep 0.1; done";
-        crate::testutil::install_script(root, body);
-        let instance = Instance::load(root, producer().connector_id()).unwrap();
-        let before = instance.start(root).unwrap();
-        let outcome = configure_to(ctx, spec);
-        let ProcessState::Running(after) = instance.state().unwrap() else {
-            panic!("the connector does not run");
-        };
-        instance.stop(false).unwrap();
-        (outcome, before, after)
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn configure_restarts_a_running_connector() {
-        let (_tmp, ctx) = producer_with_transport(false, "udp:127.0.0.1:0");
-        let (outcome, before, after) = configure_running(&ctx, "udp:127.0.0.1:1");
-        outcome.unwrap();
-        assert_ne!(before, after);
-        assert_eq!(transport(&ctx), parse("udp:127.0.0.1:1").unwrap());
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn configure_goes_back_when_the_connector_does_not_start() {
-        let (_tmp, ctx) = producer_with_transport(false, "udp:127.0.0.1:0");
-        let (outcome, before, after) = configure_running(&ctx, "udp:127.0.0.1:2");
-        let err = outcome.unwrap_err();
-        assert!(err.to_string().contains("old transport again"), "{err}");
-        assert_ne!(before, after);
-        assert_eq!(transport(&ctx), parse("udp:127.0.0.1:0").unwrap());
     }
 }

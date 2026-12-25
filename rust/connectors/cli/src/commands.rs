@@ -4,4 +4,5 @@
 pub mod install;
 pub mod instance;
 pub mod join;
+pub mod settings;
 pub mod setup;
