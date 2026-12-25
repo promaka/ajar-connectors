@@ -51,8 +51,14 @@ The first start takes a few minutes. Press Ctrl+C to stop.
 
 ## Connect your equipment
 
-You need a Linux machine and an [invite](#get-an-invite): one file, such as
-`radar-1.invite`.
+Before you start, you need three things:
+
+- **A Linux machine** that can reach both your equipment and Ajar.
+- **What your equipment speaks.** Find your equipment in the [list](#connectors).
+  Not sure? Look in its manual under "output", "interface" or "protocol", or ask
+  whoever supplied it.
+- **An invite**, a file such as `radar-1.invite`. [Get one](#get-an-invite) from
+  whoever runs Ajar.
 
 **1. Download** `ajar-connectors` [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/connectors-v0.8.0).
 Pick the `x86_64` file for most computers, or `aarch64` for ARM ones such as a
@@ -78,6 +84,9 @@ checks everything, and starts:
 sudo ajar-connectors join radar-1.invite
 ```
 
+**5. Make it restart by itself** after a crash or a restart of the machine: follow
+[Keep it running](docs/deploy.md#keep-it-running), once.
+
 To look after it:
 
 ```sh
@@ -91,34 +100,44 @@ sudo ajar-connectors --help             # everything else
 
 ## Get an invite
 
-An invite holds the connector's name, its keys and Ajar's address. Treat it like
-a password. Ask whoever runs Ajar for one, and tell them a name, such as
-`radar-1`, and what your equipment speaks. If you run Ajar yourself, make it there:
+An invite lets one connector talk to Ajar. It holds the connector's name, its keys
+and Ajar's address, so treat it like a password. Each connector needs its own.
+
+**Someone else runs Ajar?** Ask them for one, and tell them:
+
+- a name for the connector, such as `radar-1`
+- what your equipment speaks, such as `adsb`
+
+**You run Ajar?** Make it on that machine. It asks what it needs, and writes
+`radar-1.invite`:
 
 ```sh
-ajar invite radar-1 --connector adsb --entities mim:
+ajar invite radar-1
 ```
+
+Move the file to the connector's machine safely, and delete it once the connector
+has joined.
 
 ## Connectors
 
-Find what your equipment speaks. The name is what you `install`, and its page
-lists every setting.
+Find your equipment. The name is what you `install`, and its page lists every
+setting.
 
 **Into Ajar**
 
-| Name | Reads | Latest |
-|---|---|---|
-| [`adsb`](rust/connectors/adsb) | Aircraft: ADS-B | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/adsb-v0.8.0) |
-| [`ais-nmea`](rust/connectors/ais-nmea) | Ships: AIS and radar over NMEA 0183 | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/ais-nmea-v0.8.0) |
-| [`asterix`](rust/connectors/asterix) | Radar: ASTERIX | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/asterix-v0.8.0) |
-| [`gmti`](rust/connectors/gmti) | Moving ground targets: STANAG 4607 | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/gmti-v0.8.0) |
-| [`klv`](rust/connectors/klv) | Drone video data: STANAG 4609, MISB ST 0601 | [0.9.0](https://github.com/promaka/ajar-connectors/releases/tag/klv-v0.9.0) |
-| [`mavlink`](rust/connectors/mavlink) | Drones: MAVLink | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/mavlink-v0.8.0) |
-| [`sapient`](rust/connectors/sapient) | Counter-drone sensors: SAPIENT | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/sapient-v0.8.0) |
-| [`stanag4586`](rust/connectors/stanag4586) | Military drones: STANAG 4586 | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/stanag4586-v0.8.0) |
-| [`stanag4676`](rust/connectors/stanag4676) | Tracks: STANAG 4676 | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/stanag4676-v0.8.0) |
-| [`tak-cot`](rust/connectors/tak-cot) | TAK: Cursor on Target | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/tak-cot-v0.8.0) |
-| [`generic`](rust/connectors/generic) | Any flat JSON or CSV | [0.9.0](https://github.com/promaka/ajar-connectors/releases/tag/generic-v0.9.0) |
+| Your equipment | It speaks | Name | Latest |
+|---|---|---|---|
+| ADS-B aircraft receiver, such as `dump1090` | ADS-B, SBS-1 format | [`adsb`](rust/connectors/adsb) | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/adsb-v0.8.0) |
+| AIS receiver or ship's radar | NMEA 0183 | [`ais-nmea`](rust/connectors/ais-nmea) | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/ais-nmea-v0.8.0) |
+| Air, airport or coastal radar | ASTERIX | [`asterix`](rust/connectors/asterix) | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/asterix-v0.8.0) |
+| Radar that tracks moving ground vehicles | STANAG 4607 (GMTI) | [`gmti`](rust/connectors/gmti) | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/gmti-v0.8.0) |
+| Drone or aircraft camera | STANAG 4609, MISB ST 0601 (KLV) | [`klv`](rust/connectors/klv) | [0.9.0](https://github.com/promaka/ajar-connectors/releases/tag/klv-v0.9.0) |
+| Small drone, such as PX4 or ArduPilot | MAVLink | [`mavlink`](rust/connectors/mavlink) | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/mavlink-v0.8.0) |
+| Counter-drone sensor or system | SAPIENT | [`sapient`](rust/connectors/sapient) | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/sapient-v0.8.0) |
+| Large military drone | STANAG 4586 | [`stanag4586`](rust/connectors/stanag4586) | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/stanag4586-v0.8.0) |
+| Tracking system | STANAG 4676 | [`stanag4676`](rust/connectors/stanag4676) | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/stanag4676-v0.8.0) |
+| ATAK, WinTAK or a TAK Server | Cursor on Target | [`tak-cot`](rust/connectors/tak-cot) | [0.8.0](https://github.com/promaka/ajar-connectors/releases/tag/tak-cot-v0.8.0) |
+| Anything else that sends simple records | Flat JSON or CSV | [`generic`](rust/connectors/generic) | [0.9.0](https://github.com/promaka/ajar-connectors/releases/tag/generic-v0.9.0) |
 
 **Out of Ajar**
 

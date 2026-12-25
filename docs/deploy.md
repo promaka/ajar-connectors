@@ -12,6 +12,8 @@ sudo ajar-connectors stop radar-1
 sudo ajar-connectors start radar-1
 ```
 
+If [systemd runs it](#keep-it-running), use `systemctl` for both instead.
+
 ## When nothing arrives
 
 ```sh
@@ -70,34 +72,46 @@ of the two.
 
 ## Keep it running
 
-`join` and `start` run the connector in the background. Nothing restarts it after
-a crash or a reboot. For that, let systemd run it. Stop the background one first
-with `ajar-connectors stop radar-1`, then create
-`/etc/systemd/system/ajar-radar-1.service`:
+`join` starts the connector in the background, but nothing restarts it after a crash
+or a restart of the machine. Linux can do that, with systemd. This is for a setup
+made with `sudo`.
 
-```ini
+**1. Once per machine**, paste this:
+
+```sh
+sudo tee /etc/systemd/system/ajar-connector@.service >/dev/null <<'EOF'
 [Unit]
+Description=Ajar connector %i
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=/usr/local/bin/ajar-connectors run adsb /opt/ajar-connectors/instances/radar-1/config.toml
-Environment=AJAR_TLS_CA=/opt/ajar-connectors/instances/radar-1/ca.crt
-Environment=AJAR_TLS_CERT=/opt/ajar-connectors/instances/radar-1/mtls.crt
-Environment=AJAR_TLS_KEY=/opt/ajar-connectors/instances/radar-1/mtls.key
-Restart=always
+Type=forking
+PIDFile=/opt/ajar-connectors/instances/%i/connector.pid
+ExecStart=/usr/local/bin/ajar-connectors start %i
+Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
+EOF
 ```
+
+**2. Once per connector**, hand it over:
 
 ```sh
-sudo systemctl enable --now ajar-radar-1
+sudo ajar-connectors stop radar-1
+sudo systemctl enable --now ajar-connector@radar-1
 ```
 
-`start` writes `config.toml` from your settings. So to change a setting, stop the
-service, run `ajar-connectors start radar-1` and then `stop radar-1`, and start
-the service again.
+`ajar-connectors status`, `check` and `logs` work as before. From now on, start and
+stop it with `systemctl`, and stop it before you change a setting:
+
+```sh
+sudo systemctl stop ajar-connector@radar-1
+sudo ajar-connectors settings radar-1
+sudo systemctl start ajar-connector@radar-1
+```
 
 ## Docker
 
@@ -131,6 +145,9 @@ and `/metrics` in Prometheus format:
 ```sh
 sudo AJAR_HEALTH_ADDR=0.0.0.0:9090 ajar-connectors start radar-1
 ```
+
+With systemd, add `Environment=AJAR_HEALTH_ADDR=0.0.0.0:9090` under `[Service]`
+with `sudo systemctl edit ajar-connector@radar-1`.
 
 | Counter | If it grows |
 |---|---|
