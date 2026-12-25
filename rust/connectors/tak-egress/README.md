@@ -36,6 +36,30 @@ The relay holds two certificates:
 
 ## Configuration
 
+### Join
+
+To a TAK Server, with the certificate it issued. Save this as `settings.toml`:
+
+```toml
+[tak]
+tls_ca = "/etc/tak/ca.crt"
+tls_cert = "/etc/tak/client.crt"
+tls_key = "/etc/tak/client.key"
+```
+
+```sh
+sudo ajar-connectors join tak-1.invite --settings settings.toml \
+  --target tls://takserver.example:8089
+```
+
+Straight to every ATAK on the network, with no TAK Server:
+
+```sh
+sudo ajar-connectors join tak-1.invite --target udp://239.2.3.1:6969
+```
+
+### Settings
+
 `ajar-connectors join` writes the config: the first four keys come from the
 invite and from `join --target`, and the `[tak]` table from the instance's
 `settings.toml`. To run the relay by hand, start from

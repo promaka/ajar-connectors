@@ -104,6 +104,19 @@ Every point of a track carries the same element.
 
 ## Configuration
 
+### Join
+
+Give the framing. Without it, the connector starts but reads nothing:
+
+```sh
+sudo ajar-connectors join track-1.invite \
+  --transport kind=tcp-client,connect=<host>:<port>,framing=length-delimited
+```
+
+Use `kind=tcp-server,bind=0.0.0.0:4676` when the source connects to you.
+
+### Settings
+
 Start from [`stanag4676.example.toml`](stanag4676.example.toml). The
 connector has no `[options]`.
 

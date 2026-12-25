@@ -47,7 +47,8 @@ docker compose -f deploy/dev/compose.yml up --build
 ```
 
 This sends made-up aircraft through a real signed connection and stores them.
-The first start takes a few minutes. Press Ctrl+C to stop.
+The first start takes a few minutes. It works when you see
+`recording accepted=100 refused=0`. Press Ctrl+C to stop.
 
 ## Connect your equipment
 
@@ -78,7 +79,8 @@ sudo ajar-connectors install adsb
 ```
 
 **4. Join** with your invite. It asks where your equipment's data comes from,
-checks everything, and starts:
+checks everything, and starts. `generic`, `sapient`, `stanag4676` and the ones that
+[send out of Ajar](#connectors) need one more setting: their page gives the exact line.
 
 ```sh
 sudo ajar-connectors join radar-1.invite
@@ -95,6 +97,8 @@ sudo ajar-connectors check radar-1      # what is wrong?
 sudo ajar-connectors settings radar-1   # change where the data comes from
 sudo ajar-connectors --help             # everything else
 ```
+
+If you did step 5, [stop the service](docs/deploy.md#keep-it-running) before `settings`.
 
 [Every command](rust/connectors/cli) · [Every way data can arrive](docs/transports.md)
 
@@ -165,10 +169,10 @@ Not on the list? [Write a connector](CONTRIBUTING.md#write-a-connector).
 If your own software makes or reads the data, use the library instead of a
 connector. [Mapping](docs/mapping-to-mim.md) lists the names and units.
 
-- **Python:** `pip install ajar-connector==0.6.6`, then the [guide](docs/embedding-python.md)
+- **Python:** `pip install ajar-connector`, then the [guide](docs/embedding-python.md)
 - **C++:** the [guide](docs/embedding-cpp.md)
-- **Rust:** `cargo add ajar-connector@0.6.6`, then the [template](rust/examples/connector-template)
-- **Go:** `go get github.com/promaka/ajar-connectors/go/ajarconnector@v0.6.6`, then the [template](go/examples/connector-template)
+- **Rust:** `cargo add ajar-connector`, then the [template](rust/examples/connector-template)
+- **Go:** `go get github.com/promaka/ajar-connectors/go/ajarconnector@latest`, then the [template](go/examples/connector-template)
 
 ## Help out
 

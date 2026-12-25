@@ -102,6 +102,29 @@ A name that repeats in one message (two `info_<type>` of the same type, two
 
 ## Configuration
 
+### Join
+
+As the fusion node that sensors connect to:
+
+```sh
+sudo ajar-connectors join sapient-1.invite \
+  --transport kind=tcp-server,bind=0.0.0.0:7777,framing=length-u32le
+```
+
+To listen to a fusion node instead, save this as `settings.toml`:
+
+```toml
+[options]
+role = "subscriber"
+```
+
+```sh
+sudo ajar-connectors join sapient-1.invite --settings settings.toml \
+  --transport kind=tcp-client,connect=<fusion-node>:<port>,framing=length-u32le
+```
+
+### Settings
+
 Start from [`sapient.example.toml`](sapient.example.toml).
 `ajar-sapient --profile ./sapient.toml` prints the profile the operator
 registers.

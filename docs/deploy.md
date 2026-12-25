@@ -23,7 +23,8 @@ sudo ajar-connectors logs radar-1
 
 `check` tests the config, key, network, certificates, clock and feed in order,
 and says what is broken and how to fix it. It sends no events, so it is safe on
-a live system. For a connector you run yourself, use
+a live system. For a connector you run yourself, set
+`AJAR_TLS_CA`, `AJAR_TLS_CERT` and `AJAR_TLS_KEY` to its certificate files and use
 `ajar-connectors check --config <file>`.
 
 If the check passes and Ajar still shows nothing, the event was refused there:
@@ -88,6 +89,7 @@ Wants=network-online.target
 [Service]
 Type=forking
 PIDFile=/opt/ajar-connectors/instances/%i/connector.pid
+ExecStartPre=-/usr/local/bin/ajar-connectors stop %i
 ExecStart=/usr/local/bin/ajar-connectors start %i
 Restart=on-failure
 RestartSec=5
@@ -97,10 +99,9 @@ WantedBy=multi-user.target
 EOF
 ```
 
-**2. Once per connector**, hand it over:
+**2. Once per connector**, with its name after the `@`:
 
 ```sh
-sudo ajar-connectors stop radar-1
 sudo systemctl enable --now ajar-connector@radar-1
 ```
 
@@ -130,7 +131,7 @@ docker run \
 
 Start `asterix.toml` from the connector's `<name>.example.toml`, with
 `signing_key_path = "/etc/ajar/seed"`. The image runs as user 65532, which must be
-able to read both files. For certificates, mount them too and set `AJAR_TLS_CA`,
+able to read both files: `sudo chown 65532 radar-1.seed`. For certificates, mount them too and set `AJAR_TLS_CA`,
 `AJAR_TLS_CERT` and `AJAR_TLS_KEY` to their paths.
 
 ## Kubernetes

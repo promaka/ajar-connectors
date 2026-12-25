@@ -114,6 +114,24 @@ Values are not reinterpreted: the deployment's policy owns the vocabulary.
 
 ## Configuration
 
+### Join
+
+Say which fields the service wants. Save this as `settings.toml`:
+
+```toml
+[mapping]
+trackId = "meta:source_uid"
+latitude = "lat"
+longitude = "lon"
+```
+
+```sh
+sudo ajar-connectors join web-1.invite --settings settings.toml \
+  --target https://consumer.example.com/ajar/events
+```
+
+### Settings
+
 `ajar-connectors join` writes the config: the first four keys come from the
 invite and from `join --target`, and the rest from the instance's
 `settings.toml`. To run the connector by hand, start from

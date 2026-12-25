@@ -55,6 +55,9 @@ for (const auto& fault : ajar::validate(event))
   std::fprintf(stderr, "%s\n", fault.message().c_str());
 ```
 
+It also names every attribute Ajar doesn't know, such as `source_uid`. That is fine:
+Ajar keeps those as metadata, unless the site is in strict mode.
+
 The [template](../cpp/examples/connector_template.cpp) does this with `--check`,
 which exits 1 on a fault, so it can run in your CI.
 
@@ -102,7 +105,8 @@ ajar::ConsumerStats stats;               // accepted, rejected, skipped
 const auto on_message = ajar::verifying_handler(
     kEgressKey, guards, &stats, [](ajar::Delivery d) { handle(d.event); });
 
-on_message(msg_bytes, msg_subject);      // in your subscription loop
+// In your subscription loop, with a std::vector<std::uint8_t> and a std::string:
+on_message(msg_bytes, msg_subject);
 ```
 
 `handle` only sees events whose signature is good. The same event can arrive
