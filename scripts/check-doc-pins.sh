@@ -8,21 +8,22 @@
 # Usage:  scripts/check-doc-pins.sh [version]   (default: the SDK, rust/Cargo.toml)
 set -euo pipefail
 want="${1:-$(grep -m1 '^version' rust/Cargo.toml | cut -d'"' -f2)}"
-docs=(README.md ONBOARDING.md COMPATIBILITY.md CONNECTOR_BRIEF.md)
+docs=(README.md docs/*.md)
 
 bad=0
 for f in "${docs[@]}"; do
-  # Any vN.N.N that is not the release version, ignoring the changelog-style
-  # history lines that legitimately name older releases.
-  while IFS=: read -r line text; do
+  # Every SDK pin: vN.N.N, ==N.N.N, @N.N.N or cpp-N.N.N. A connector's own tag,
+  # <name>-vN.N.N, is not one.
+  while IFS=: read -r line pin; do
     [ -n "$line" ] || continue
-    echo "  $f:$line: $(echo "$text" | sed 's/^ *//' | cut -c1-100)"
+    echo "  $f:$line: $pin"
     bad=1
-  done < <(grep -nE "v[0-9]+\.[0-9]+\.[0-9]+" "$f" | grep -vE "v${want//./\\.}([^0-9]|$)" || true)
+  done < <(grep -noE "(==|@|cpp-|(^|[^-0-9A-Za-z])v)[0-9]+\.[0-9]+\.[0-9]+" "$f" \
+    | grep -vE "[^0-9.]${want//./\\.}$" || true)
 done
 
 if [ "$bad" -ne 0 ]; then
-  echo "::error::the lines above pin a version other than $want; update them before releasing"
+  echo "::error::the pins above name a version other than $want; update them before releasing"
   exit 1
 fi
 echo "doc pins OK: every documented version is $want"

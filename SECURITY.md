@@ -43,7 +43,7 @@ any public disclosure.
 - The **published conformance seed** (`0x47…`). It is intentionally public
   and documented as test-only — using them to sign is operator/connector
   misconfiguration, not a vulnerability in the SDK. Production connectors must
-  load their own secret seed (see [ONBOARDING.md §6](ONBOARDING.md)).
+  load their own secret seed (see [Make your own keys](docs/deploy.md#make-your-own-keys)).
 - Vulnerabilities in third-party dependencies should generally be reported
   upstream; tell us too if this SDK's use of them is affected.
 
@@ -76,4 +76,4 @@ reason each entry exists.
 
 An invite is verified with the `egress.pub` it carries. The signature
 detects a change made after signing, and the first handover rests on the
-operator channel, the same as `ca.crt`. See [ONBOARDING.md](ONBOARDING.md#keys).
+operator channel, the same as `ca.crt`. See [How it works](docs/how-it-works.md#the-keys).

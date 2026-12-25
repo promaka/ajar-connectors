@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Transports
 
+How your equipment's data reaches the connector. `ajar-connectors join` asks for
+the common ones, and `ajar-connectors settings radar-1` changes them. This page
+lists every kind and every option.
+
 The `[transport]` table in a connector's config says how native bytes arrive.
 `kind` picks the transport. An unknown key is a parse error. Keys without a
 default are required.
@@ -448,3 +452,5 @@ not fit the shape is skipped with a warning. A typed struct wants
 
 A frame over the limit is dropped whole. The reader holds up to 4,096 samples
 and then drops the oldest.
+
+[Back to the start](../README.md#find-what-you-need)

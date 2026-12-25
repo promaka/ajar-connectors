@@ -152,6 +152,4 @@ with the same CMake invocation above; regenerate the nanopb types with
 | Conformance gate | [conformance/golden_vectors.cpp](conformance/golden_vectors.cpp) |
 | Examples | [examples/](examples/) |
 
-For the cross-language picture and the full vendor onboarding flow, see
-[../ONBOARDING.md](../ONBOARDING.md) and [../HOW_IT_WORKS.md](../HOW_IT_WORKS.md).
-</content>
+To use it in your own software, follow the [C++ guide](../docs/embedding-cpp.md).

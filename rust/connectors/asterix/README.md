@@ -4,7 +4,7 @@
 Ingress connector for **EUROCONTROL ASTERIX**, the surveillance data format of
 civil ATC and NATO air defence. It reads the ASTERIX a radar head, ADS-B ground
 station or tracker already sends, and publishes signed track events and radar
-status events to Core. See [HOW_IT_WORKS.md](../../../HOW_IT_WORKS.md).
+status events to Core. See [How it works](../../../docs/how-it-works.md).
 
 ## Input
 

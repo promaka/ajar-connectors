@@ -53,5 +53,5 @@ A bad record is logged and skipped. A NATS publish error is logged and the
 connector keeps going; the client retries the first connection and reconnects
 after a drop. `/metrics` counts `published`, `skipped` and `publish_errors`.
 
-See the full [onboarding guide](../../../ONBOARDING.md) for the data flow,
-deployment topology, and troubleshooting.
+See [How it works](../../../docs/how-it-works.md) for the data flow, and
+[Mapping](../../../docs/mapping-to-mim.md) for names and units.

@@ -62,8 +62,8 @@ Both examples read `NATS_URL`, `AJAR_SOURCE_ID`, `AJAR_INGEST_PREFIX` and
 With `AJAR_SIGNING_SEED` unset, the radar mints a throwaway key for that run, so a
 registry that has never seen the key refuses its events.
 
-See the full [onboarding guide](../ONBOARDING.md) for data flow, deployment
-topology, key generation, and troubleshooting.
+To use it in your own software, follow the
+[Python guide](https://github.com/promaka/ajar-connectors/blob/main/docs/embedding-python.md).
 
 > The conformance gate and `--dry-run` need only `protobuf` + `cryptography`.
 > `nats-py` is an `examples` extra, kept out of the SDK's core dependencies.

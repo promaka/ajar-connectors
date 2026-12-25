@@ -1,7 +1,50 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Contributing
 
-Thanks for helping build the Ajar connector SDK.
+Thanks for helping.
+
+| I want to... | Go to |
+|---|---|
+| Add a format that is not supported | [Write a connector](#write-a-connector) |
+| Send a change | [Send a change](#send-a-change), then [Before you push](#before-you-push) |
+| Release a new version | [Releases](#releases) |
+| Report a bug, or ask for something | [Open an issue](https://github.com/promaka/ajar-connectors/issues/new/choose) |
+| Report a security problem | [Security](SECURITY.md), never a public issue |
+
+## Write a connector
+
+First check that the [`generic` connector](rust/connectors/generic) can't read the
+feed: it handles JSON and CSV with settings alone.
+
+1. Make the skeleton. It builds and passes its tests from the start:
+
+   ```bash
+   scripts/new-connector.sh my-radar
+   ```
+
+2. Edit one file, `rust/connectors/my-radar/src/my_radar.rs`. It turns the bytes
+   of one message into events. Connecting, signing and sending are done for you.
+3. Follow [AGENTS.md](AGENTS.md), the full specification, for a person or a coding
+   agent. [Mapping](docs/mapping-to-mim.md) lists the names and units.
+4. Run the checks:
+
+   ```bash
+   cd rust/connectors
+   cargo test -p ajar-my-radar
+   cargo clippy -p ajar-my-radar --all-targets -- -D warnings
+   cargo fmt -p ajar-my-radar --check
+   ```
+
+We accept a connector for a format when it:
+
+- keeps every message whole, in the event's payload;
+- is checked against something independent, such as an open decoder or published
+  samples, and not only against our own reading of the document;
+- can be published legally. No classified, export-controlled or restricted
+  specifications, and no real operational recordings.
+
+Ask in an issue first if you are not sure about the last two. You can also keep a
+connector private: nothing here needs you to publish it.
 
 ## Ground rules
 
@@ -31,7 +74,7 @@ git commit -s -m "your message"
 This appends a `Signed-off-by: Your Name <you@example.com>` trailer, certifying
 you have the right to submit the work under Apache-2.0.
 
-## Development workflow
+## Send a change
 
 `main` is the trunk and is always releasable. It is protected, so every change
 lands through a pull request — no direct pushes.
@@ -69,7 +112,7 @@ To release a connector:
 
 1. In your PR, bump `version` in `rust/connectors/<name>/Cargo.toml` and add a
    `## [X.Y.Z] - <date>` entry to its `CHANGELOG.md`, and update its row in the
-   table at the top of `CONNECTORS.md` (CI checks it). Use semver: a fix is a
+   README's [connector table](README.md#connectors) (CI checks it). Use semver: a fix is a
    patch, a new field or option a minor, and renaming or removing an emitted
    entity type, attribute or config key a major, because that breaks a site's
    ontology and policy even though everything still compiles.
@@ -151,3 +194,5 @@ shasum -a 256 vendor/contract/event.proto vendor/contract/vectors.json \
 
 Bump `vendor/contract/CONTRACT_VERSION` and update `PROVENANCE.md` with the new
 source commit.
+
+[Back to the start](README.md#find-what-you-need)

@@ -34,27 +34,28 @@ A reference connector image (multi-stage, distroless non-root) is at
 
 ```bash
 # 1. Put your connector's 32-byte seed in a Secret (from scripts/gen-connector-key.sh):
-kubectl create secret generic acme-radar-seed --from-file=seed=acme-radar.seed
+kubectl create secret generic radar-seed --from-file=seed=radar-1.seed
 
-# 2. Install, pointing at your image, source id, and NATS endpoint:
-helm install acme-radar deploy/helm/connector \
-  --set image.repository=registry.you.mil/acme-radar \
-  --set image.tag=1.0.0 \
-  --set connector.sourceId=acme-radar-1 \
-  --set connector.natsUrl=nats://ajar-ajar-nats:4222 \
-  --set signingSeed.existingSecret=acme-radar-seed
+# 2. Install a published connector with your config:
+helm install radar deploy/helm/connector \
+  --set connector.name=asterix \
+  --set image.tag=<version> \
+  --set signingSeed.existingSecret=radar-seed \
+  --set-file connector.config=./asterix.toml
 ```
 
-The connector reads the seed as a file (`AJAR_SIGNING_SEED` points at the mounted
-path), exactly as the SDK's connector template / reference image does — so an
-image built from `deploy/docker/Dockerfile` works with no changes.
+`signing_key_path` in the config must be `/etc/ajar/seed`, where the chart mounts
+the seed. To run an image you built, set `image.repository` instead of
+`connector.name`.
 
 ## Key values
 
 | Value | Default | Notes |
 |-------|---------|-------|
-| `image.repository` | `""` | **required** — your connector image |
-| `image.tag` / `image.digest` | `latest` / `""` | set `digest` to pin by digest (recommended for prod) |
+| `connector.name` | `""` | a published connector, such as `asterix` |
+| `connector.config` | `""` | **required** — the connector's TOML |
+| `image.repository` | `""` | your own image, instead of `connector.name` |
+| `image.tag` / `image.digest` | `""` / `""` | **one is required**; `latest` is refused |
 | `connector.sourceId` | `demo-connector` | must equal the `AJAR_SOURCE_ID` Ajar registered |
 | `connector.ingestPrefix` | `ajar.ingest` | subject is `<prefix>.<sourceId>` |
 | `connector.natsUrl` | `nats://ajar-ajar-nats:4222` | in-cluster NATS, or an external `tls://…` host |
@@ -78,7 +79,7 @@ image built from `deploy/docker/Dockerfile` works with no changes.
 ## Guard rails
 
 The chart refuses to render an unsafe/incomplete release:
-- missing `image.repository` → templating error,
+- neither `connector.name` nor `image.repository` → templating error,
 - no signing key (`existingSecret` unset and `create` false) → templating error.
 
 ## Notes
@@ -87,5 +88,5 @@ The chart refuses to render an unsafe/incomplete release:
   `tls.crt` / `tls.key` / `ca.crt`; the chart mounts them and exports
   `AJAR_TLS_CERT` / `AJAR_TLS_KEY` / `AJAR_TLS_CA` for the connector to use.
 - This chart packages a connector for k8s; the same connector binary also runs
-  fine as a plain process or systemd unit at the edge — see the
-  [onboarding guide](../../../ONBOARDING.md).
+  fine as a plain process or systemd unit at the edge — see
+  [Deploy](../../../docs/deploy.md).

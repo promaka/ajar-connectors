@@ -419,7 +419,7 @@ cat > "$dir/$name.example.toml" <<EOF
 source_id = "$name-1"
 
 # Where Core listens. Production is tls://<host>:443 with the AJAR_TLS_* env set
-# (see the repository README); nats://… is for local development only.
+# (see docs/how-it-works.md, The keys); nats://… is for local development only.
 nats_url = "nats://127.0.0.1:4222"
 
 # Publishes to <subject_prefix>.<source_id>. Leave as-is unless Core says otherwise.
@@ -433,15 +433,14 @@ signing_key_path = "./$name-1.seed"
 # default_hostility = "Unknown"
 
 # The security marking every event carries, stamped inside its signature.
-# Every field is optional; see the repository README, section 7f.
+# Every field is optional; see docs/deploy.md, Security markings.
 # [marking]
 # classification = "restricted"
 # releasable_to = ["GBR", "ITA"]
 # caveats = ["EXERCISE"]
 
-# How bytes reach the connector. Any transport in the repository README's
-# transport table works here; this one reads newline-delimited frames pushed
-# over TCP. Others: udp, udp-multicast, tcp-client, http-server, file, dir,
+# How bytes reach the connector. Any transport in docs/transports.md
+# works here; this one reads newline-delimited frames pushed over TCP. Others: udp, udp-multicast, tcp-client, http-server, file, dir,
 # exec, stdin, pcap-replay, serial, mqtt, rest-poll, ws-client, dds.
 [transport]
 kind = "tcp-server"
