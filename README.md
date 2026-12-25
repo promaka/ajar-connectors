@@ -17,15 +17,9 @@ flowchart LR
 |---|---|
 | See it work, with no equipment | [Try it](#try-it) |
 | Connect my equipment | [Connect your equipment](#connect-your-equipment) |
-| Get an invite | [Get an invite](#get-an-invite) |
-| Know if my equipment is supported | [Connectors](#connectors) |
-| Show Ajar's data on TAK or in my own app | [Connectors, out of Ajar](#connectors) |
-| Send data from my own code | [Send from your own code](#send-from-your-own-code) |
-| Choose how the data arrives: TCP, UDP, MQTT, a file | [Transports](docs/transports.md) |
-| Use Docker or Kubernetes, or cope with a bad network | [Deploy](docs/deploy.md) |
-| Fix a connector that sends nothing | [When nothing arrives](docs/deploy.md#when-nothing-arrives) |
-| Know which names and units to use | [Mapping](docs/mapping-to-mim.md) |
-| Add a format that is not supported | [Write a connector](CONTRIBUTING.md#write-a-connector) |
+| Run it for real, or fix it | [Deploy](docs/deploy.md) |
+| Send or read data from my own code | [Your own code](#your-own-code) |
+| Add a format that is not listed | [Contributing](CONTRIBUTING.md#write-a-connector) |
 | Know how it works, and why to trust it | [How it works](docs/how-it-works.md) |
 
 ```mermaid
@@ -33,7 +27,7 @@ flowchart LR
     README([README<br/>start here])
     README --> ONE[Each connector's page<br/>every setting]
     README --> DEPLOY[Deploy<br/>run it for real]
-    README --> CODE[Python and C++ guides<br/>your own code]
+    README --> CODE[Language guides<br/>your own code]
     README --> CONTRIB[Contributing<br/>write a connector]
     README --> HOW[How it works<br/>signing and trust]
     ONE --> TRANSPORTS[Transports<br/>how data arrives]
@@ -84,7 +78,7 @@ checks everything, and starts:
 sudo ajar-connectors join radar-1.invite
 ```
 
-That's it. To look after it:
+To look after it:
 
 ```sh
 sudo ajar-connectors status             # is it running?
@@ -93,17 +87,13 @@ sudo ajar-connectors settings radar-1   # change where the data comes from
 sudo ajar-connectors --help             # everything else
 ```
 
-The [`ajar-connectors` page](rust/connectors/cli) lists every command.
+[Every command](rust/connectors/cli) · [Every way data can arrive](docs/transports.md)
 
 ## Get an invite
 
 An invite holds the connector's name, its keys and Ajar's address. Treat it like
-a password.
-
-**Someone else runs Ajar:** ask them for one. Tell them a name for the
-connector, such as `radar-1`, and what your equipment speaks.
-
-**You run Ajar:** make one on the machine Ajar runs on:
+a password. Ask whoever runs Ajar for one, and tell them a name, such as
+`radar-1`, and what your equipment speaks. If you run Ajar yourself, make it there:
 
 ```sh
 ajar invite radar-1 --connector adsb --entities mim:
@@ -151,18 +141,15 @@ asks where to deliver.
 
 Not on the list? [Write a connector](CONTRIBUTING.md#write-a-connector).
 
-## Send from your own code
+## Your own code
 
-If your own software makes the data, use the library instead of a connector.
+If your own software makes or reads the data, use the library instead of a
+connector. [Mapping](docs/mapping-to-mim.md) lists the names and units.
 
-| Language | Install | Start from |
-|---|---|---|
-| Python | `pip install ajar-connector==0.6.6` | [Python guide](docs/embedding-python.md) |
-| C++ | [download and build](docs/embedding-cpp.md#1-build-it) | [C++ guide](docs/embedding-cpp.md) |
-| Rust | `cargo add ajar-connector@0.6.6` | [template](rust/examples/connector-template) |
-| Go | `go get github.com/promaka/ajar-connectors/go/ajarconnector@v0.6.6` | [template](go/examples/connector-template) |
-
-Read [Mapping](docs/mapping-to-mim.md) before you choose names and units.
+- **Python:** `pip install ajar-connector==0.6.6`, then the [guide](docs/embedding-python.md)
+- **C++:** the [guide](docs/embedding-cpp.md)
+- **Rust:** `cargo add ajar-connector@0.6.6`, then the [template](rust/examples/connector-template)
+- **Go:** `go get github.com/promaka/ajar-connectors/go/ajarconnector@v0.6.6`, then the [template](go/examples/connector-template)
 
 ## Help out
 

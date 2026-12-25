@@ -1,21 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Deploy
 
-Running a connector for real. Start with
-[Connect your equipment](../README.md#connect-your-equipment); come here when
-you need one of these.
-
-| I need to... | Go to |
-|---|---|
-| Fix a connector that sends nothing | [When nothing arrives](#when-nothing-arrives) |
-| Lose nothing when the network drops | [Bad networks](#bad-networks) |
-| Mark data as restricted, secret and so on | [Security markings](#security-markings) |
-| Restart after a crash or a reboot | [Keep it running](#keep-it-running) |
-| Use Docker or Kubernetes | [Docker](#docker), [Kubernetes](#kubernetes) |
-| Watch it with my monitoring | [Health and metrics](#health-and-metrics) |
-| Install with no internet | [No internet](#no-internet) |
-| Keep private keys on my own machine | [Make your own keys](#make-your-own-keys) |
-| Open the firewall, or size the machine | [Ports and size](#ports-and-size) |
+Running a connector for real, once you have
+[connected your equipment](../README.md#connect-your-equipment).
 
 A connector made by `join` keeps its options in `settings.toml`.
 `ajar-connectors settings radar-1` prints where that file is. After changing it:
@@ -55,18 +42,15 @@ spool = "/var/lib/ajar/spool"
 ```
 
 It holds 256 MiB. When it is full, the oldest events are dropped and counted.
-Without it, events made while the network is down are lost. To change the limits:
+Without it, events made while the network is down are lost. To change the limits,
+use a table instead:
 
 ```toml
 [spool]
 dir = "/var/lib/ajar/spool"
 max_bytes = 268435456
-drain_rate = 50.0   # events a second when catching up
+drain_rate = 50.0   # events a second when catching up; keep it below Ajar's limit
 ```
-
-Keep `drain_rate` below the rate Ajar allows this connector, because Ajar
-discards what is over it. In a container, put `dir` on a volume. A power cut can
-lose the last few events.
 
 ## Security markings
 
@@ -82,7 +66,7 @@ caveats = ["EXERCISE"]
 ```
 
 Each line is optional. If the feed carries its own marking, Ajar uses the higher
-of the two. `ajar-connectors check` shows the marking before anything is sent.
+of the two.
 
 ## Keep it running
 
@@ -117,44 +101,27 @@ the service again.
 
 ## Docker
 
-Build an image for any connector from the root of this repository:
+Build an image for any connector from the root of this repository, and run it
+with your config and key:
 
 ```sh
 docker build -f deploy/docker/Dockerfile.build \
   --build-arg WSDIR=rust/connectors --build-arg PKG=ajar-asterix \
   -t my-asterix .
-```
-
-Copy the connector's `<name>.example.toml` to `asterix.toml`, set
-`signing_key_path = "/etc/ajar/seed"` in it, and run:
-
-```sh
 docker run \
   -v ./asterix.toml:/etc/ajar/connector.toml:ro \
   -v ./radar-1.seed:/etc/ajar/seed:ro \
   my-asterix /etc/ajar/connector.toml
 ```
 
-The image runs as user 65532, which must be able to read both files. For
-certificates, mount them too and set `AJAR_TLS_CA`, `AJAR_TLS_CERT` and
-`AJAR_TLS_KEY` to their paths. Ready-made images are private: ask whoever runs
-Ajar for access to `ghcr.io/promaka/ajar-connector-<name>`.
+Start `asterix.toml` from the connector's `<name>.example.toml`, with
+`signing_key_path = "/etc/ajar/seed"`. The image runs as user 65532, which must be
+able to read both files. For certificates, mount them too and set `AJAR_TLS_CA`,
+`AJAR_TLS_CERT` and `AJAR_TLS_KEY` to their paths.
 
 ## Kubernetes
 
-```sh
-kubectl create secret generic radar-seed --from-file=seed=radar-1.seed
-helm install radar deploy/helm/connector \
-  --set connector.name=asterix \
-  --set image.tag=<version> \
-  --set signingSeed.existingSecret=radar-seed \
-  --set-file connector.config=./asterix.toml
-```
-
-In the config, set `signing_key_path = "/etc/ajar/seed"`. `image.tag` is the
-connector's version from the
-[list](../README.md#connectors). Certificates, private images and network rules
-are in the [chart's page](../deploy/helm/connector).
+Use the [Helm chart](../deploy/helm/connector).
 
 ## Health and metrics
 
@@ -200,11 +167,9 @@ secret, and prints the public key to register.
 
 ## Ports and size
 
-| Direction | Port | For |
-|---|---|---|
-| Out | The one in your invite, usually 443 or 4222 | Ajar. Nothing connects back |
-| In | The one your feed uses, if the equipment sends to the connector | The feed |
-| In | 9090, only if you turn it on | Health and metrics |
+The connector calls out to the address in your invite, usually on port 443 or
+4222, and Ajar never calls in. Open a port only for equipment that sends to the
+connector, and for health and metrics if you turn them on.
 
 A connector uses about 10 MB of memory and handles about 50,000 events a second
 on one laptop core. `scripts/footprint.sh` measures it on your machine.
