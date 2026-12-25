@@ -291,8 +291,8 @@ pub fn ask_transport(
         ),
     ];
     let question = format!("How does {connector_id} get its feed?");
-    let others = "Set exec, stdin, http-server, pcap-replay, dds, ws-client and rest-poll with \
-                  `--transport`.";
+    let others = "Set any other kind with `--transport`. docs/transports.md in the \
+                  ajar-connectors repository lists them.";
     let kind = *prompt.choose_explained(&question, Some(others), "--transport", &options)?;
     let kind_name = serde_json::to_value(kind)?;
     let mut transport = current
