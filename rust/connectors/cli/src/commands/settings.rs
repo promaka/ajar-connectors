@@ -136,7 +136,9 @@ fn apply(
         if let Err(e) = instance.start(root) {
             instance.record = current;
             instance.save_record()?;
-            instance.start(root)?;
+            instance.start(root).with_context(|| {
+                format!("{connector_id} is stopped: it started with neither {setting}")
+            })?;
             return Err(e).with_context(|| {
                 format!("{connector_id} did not start, and runs with its old {setting} again")
             });
