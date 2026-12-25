@@ -8,7 +8,7 @@
 # Usage:  scripts/check-doc-pins.sh [version]   (default: the SDK, rust/Cargo.toml)
 set -euo pipefail
 want="${1:-$(grep -m1 '^version' rust/Cargo.toml | cut -d'"' -f2)}"
-docs=(README.md docs/*.md)
+docs=(README.md docs/*.md cpp/README.md python/README.md)
 
 bad=0
 for f in "${docs[@]}"; do

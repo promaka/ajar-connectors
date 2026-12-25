@@ -169,8 +169,8 @@ Not on the list? [Write a connector](CONTRIBUTING.md#write-a-connector).
 If your own software makes or reads the data, use the library instead of a
 connector. [Mapping](docs/mapping-to-mim.md) lists the names and units.
 
-- **Python:** `pip install ajar-connector`, then the [guide](docs/embedding-python.md)
-- **C++:** the [guide](docs/embedding-cpp.md)
+- **Python:** `pip install ajar-connector`, then the [guide](python/README.md)
+- **C++:** the [guide](cpp/README.md)
 - **Rust:** `cargo add ajar-connector`, then the [template](rust/examples/connector-template)
 - **Go:** `go get github.com/promaka/ajar-connectors/go/ajarconnector@latest`, then the [template](go/examples/connector-template)
 
