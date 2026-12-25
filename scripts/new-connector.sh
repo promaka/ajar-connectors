@@ -73,10 +73,10 @@ name = "$crate"
 path = "src/main.rs"
 
 [features]
-# DDS is compiled in so the shipped binary can read a topic on a ship's or a
-# ROS 2 platform's bus; it is inert unless a config says kind = "dds".
-default = ["dds"]
+# Inert unless a config sets their kind; --no-default-features drops them.
+default = ["dds", "mqtt"]
 dds = ["ajar-connector-common/dds"]
+mqtt = ["ajar-connector-common/mqtt"]
 
 [dependencies]
 ajar-connector.workspace = true

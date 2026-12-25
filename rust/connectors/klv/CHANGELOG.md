@@ -9,6 +9,13 @@ CONTRIBUTING.md, "Releases").
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-23
+
+### Added
+
+- The `mqtt` transport is built in, with TLS and a broker login. It is inert
+  unless the config sets `kind = "mqtt"`.
+
 ## [0.8.0] - 2026-12-21
 
 ### Added

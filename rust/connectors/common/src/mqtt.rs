@@ -2,6 +2,8 @@
 //! MQTT transport: subscribe to a topic; each message payload is one frame. The
 //! client reconnects underneath, and the source resubscribes.
 
+use std::time::Duration;
+
 use anyhow::Context;
 use rumqttc::{
     AsyncClient, Event, EventLoop, MqttOptions, Packet, QoS, SubscribeReasonCode, TlsConfiguration,
@@ -42,7 +44,7 @@ impl FrameSource for MqttSource {
                 Ok(_) => {}
                 Err(e) => {
                     tracing::warn!(error = %e, "mqtt connection error, reconnecting");
-                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                    tokio::time::sleep(Duration::from_secs(2)).await;
                 }
             }
         }
@@ -108,6 +110,34 @@ pub fn open(opts: &Options) -> anyhow::Result<MqttSource> {
         eventloop,
         topic: opts.topic.clone(),
     })
+}
+
+/// Log in and subscribe, waiting at most `wait` for the broker to accept.
+pub async fn probe(opts: &Options, wait: Duration) -> anyhow::Result<()> {
+    let mut src = open(opts)?;
+    let accepted = async {
+        loop {
+            match src.eventloop.poll().await? {
+                Event::Incoming(Packet::ConnAck(_)) => {
+                    src.client
+                        .subscribe(src.topic.as_str(), QoS::AtMostOnce)
+                        .await?;
+                }
+                Event::Incoming(Packet::SubAck(ack)) => {
+                    anyhow::ensure!(
+                        !ack.return_codes.contains(&SubscribeReasonCode::Failure),
+                        "the broker refused the subscription to {}",
+                        src.topic
+                    );
+                    return Ok(());
+                }
+                _ => {}
+            }
+        }
+    };
+    tokio::time::timeout(wait, accepted)
+        .await
+        .with_context(|| format!("{} did not accept the login in time", opts.host))?
 }
 
 #[cfg(test)]
@@ -213,12 +243,37 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_long_outage_leaves_the_request_queue_empty() {
         let mut src = open(&options("127.0.0.1:1")).unwrap();
-        let outage = std::time::Duration::from_secs(600);
+        let outage = Duration::from_secs(600);
         let mut buf = [0u8; 8];
         assert!(tokio::time::timeout(outage, src.recv(&mut buf))
             .await
             .is_err());
         src.client.try_subscribe("t", QoS::AtMostOnce).unwrap();
+    }
+
+    #[tokio::test]
+    async fn probe_reports_a_refused_login_and_subscription() {
+        for (connack, suback, reason) in [(5, 0, "NotAuthorized"), (0, 0x80, "refused the sub")] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let host = listener.local_addr().unwrap().to_string();
+            let broker = tokio::spawn(async move {
+                let (mut tcp, _) = listener.accept().await.unwrap();
+                packet(&mut tcp).await;
+                tcp.write_all(&[0x20, 2, 0, connack]).await.unwrap();
+                if connack == 0 {
+                    let subscribe = packet(&mut tcp).await;
+                    tcp.write_all(&[0x90, 3, subscribe[0], subscribe[1], suback])
+                        .await
+                        .unwrap();
+                }
+                tcp
+            });
+            let err = probe(&options(&host), Duration::from_secs(5))
+                .await
+                .unwrap_err();
+            assert!(format!("{err:#}").contains(reason), "{err:#}");
+            broker.await.unwrap();
+        }
     }
 
     #[test]

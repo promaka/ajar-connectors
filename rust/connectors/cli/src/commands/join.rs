@@ -103,11 +103,7 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
         Invite::Producer(_) => args.target,
         Invite::Consumer(_) => match args.target {
             Some(target) => Some(target),
-            None => Some(prompt.ask(
-                &format!("Where does {connector_id} deliver to (a URL or host:port)"),
-                "--target",
-                None,
-            )?),
+            None => Some(ask_target(prompt, connector_id, None)?),
         },
     };
     let transport = match &invite {
@@ -122,7 +118,7 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
             } else if let Some(spec) = &args.transport {
                 ajar_tooling::transport::parse(spec)?
             } else {
-                ask_transport(prompt, connector_id)?
+                ask_transport(prompt, connector_id, None)?
             };
             Some(transport)
         }
@@ -244,56 +240,87 @@ pub fn join(ctx: &Context, prompt: &mut Prompt, args: JoinArgs) -> anyhow::Resul
     Ok(())
 }
 
-/// Asks how a producer gets its feed, for an invite that leaves it to the join. The kinds
-/// with more settings than a question or two are set with `--transport`.
-fn ask_transport(
+pub fn ask_target(
     prompt: &mut Prompt,
     connector_id: &ConnectorId,
+    current: Option<&str>,
+) -> anyhow::Result<String> {
+    let question = format!("Where does {connector_id} deliver to (a URL or host:port)");
+    Ok(prompt.ask(&question, "--target", current)?)
+}
+
+/// The transports the menu offers.
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum TransportKind {
+    TcpClient,
+    TcpServer,
+    Udp,
+    UdpMulticast,
+    Mqtt,
+    Serial,
+    File,
+    Dir,
+}
+
+/// Asks how a producer gets its feed. The answers offered are `current`'s when it has the kind
+/// chosen, and its settings that no question covers are kept. The kinds with more settings than
+/// a few questions are set with `--transport`.
+pub fn ask_transport(
+    prompt: &mut Prompt,
+    connector_id: &ConnectorId,
+    current: Option<&Map<String, Value>>,
 ) -> anyhow::Result<Map<String, Value>> {
     let options = [
-        MenuOption::available("connect to a feed (tcp-client)", "tcp-client"),
-        MenuOption::available("accept feeds that connect here (tcp-server)", "tcp-server"),
-        MenuOption::available("receive datagrams (udp)", "udp"),
-        MenuOption::available("join a multicast group (udp-multicast)", "udp-multicast"),
-        MenuOption::available("read a serial port (serial)", "serial"),
-        MenuOption::available("follow a file (file)", "file"),
-        MenuOption::available("read the files dropped in a folder (dir)", "dir"),
-        MenuOption::unavailable(
-            "exec, stdin, http-server, pcap-replay, dds, mqtt, ws-client or rest-poll",
-            "other",
-            "set it with --transport",
+        MenuOption::available("connect to a feed (tcp-client)", TransportKind::TcpClient),
+        MenuOption::available(
+            "accept feeds that connect here (tcp-server)",
+            TransportKind::TcpServer,
+        ),
+        MenuOption::available("receive datagrams (udp)", TransportKind::Udp),
+        MenuOption::available(
+            "join a multicast group (udp-multicast)",
+            TransportKind::UdpMulticast,
+        ),
+        MenuOption::available("subscribe to an MQTT broker (mqtt)", TransportKind::Mqtt),
+        MenuOption::available("read a serial port (serial)", TransportKind::Serial),
+        MenuOption::available("follow a file (file)", TransportKind::File),
+        MenuOption::available(
+            "read the files dropped in a folder (dir)",
+            TransportKind::Dir,
         ),
     ];
     let question = format!("How does {connector_id} get its feed?");
-    let kind = *prompt.choose(&question, "--transport", &options)?;
-    let mut ask =
-        |question: &str, default: Option<&str>| prompt.ask(question, "--transport", default);
-    let mut transport = Map::new();
-    transport.insert("kind".to_owned(), kind.into());
-    let settings: Vec<(&str, Value)> = match kind {
-        "tcp-client" => vec![(
-            "connect",
-            ask("Address of the feed (host:port)", None)?.into(),
-        )],
-        "tcp-server" | "udp" => vec![(
-            "bind",
-            ask("Address to listen on (host:port)", None)?.into(),
-        )],
-        "udp-multicast" => vec![
-            (
-                "bind",
-                ask("Address to listen on (host:port)", None)?.into(),
-            ),
-            ("group", ask("Multicast group", None)?.into()),
-        ],
-        "serial" => {
-            let device = ask("Serial device", Some("/dev/ttyUSB0"))?;
-            let baud: u32 = prompt.ask_parsed("Baud rate", "--transport", Some("38400"))?;
-            vec![("device", device.into()), ("baud", baud.into())]
+    let others = "Set any other kind with `--transport`. docs/transports.md in the \
+                  ajar-connectors repository lists them.";
+    let kind = *prompt.choose_explained(&question, Some(others), "--transport", &options)?;
+    let kind_name = serde_json::to_value(kind)?;
+    let mut transport = current
+        .filter(|current| current.get("kind") == Some(&kind_name))
+        .cloned()
+        .unwrap_or_default();
+    transport.insert("kind".to_owned(), kind_name);
+    let mut ask = |key, question, default| ask_setting(prompt, &transport, key, question, default);
+    let settings = match kind {
+        TransportKind::TcpClient => vec![ask("connect", "Address of the feed (host:port)", None)?],
+        TransportKind::TcpServer | TransportKind::Udp => {
+            vec![ask("bind", "Address to listen on (host:port)", None)?]
         }
-        "file" => vec![("path", ask("File to follow", None)?.into())],
-        "dir" => vec![("path", ask("Folder", None)?.into())],
-        other => anyhow::bail!("{other} transports are set with --transport"),
+        TransportKind::UdpMulticast => vec![
+            ask("bind", "Address to listen on (host:port)", None)?,
+            ask("group", "Multicast group", None)?,
+        ],
+        TransportKind::Mqtt => ask_mqtt(prompt, &mut transport)?,
+        TransportKind::Serial => {
+            let device = ask("device", "Serial device", Some("/dev/ttyUSB0"))?;
+            let baud = transport
+                .get("baud")
+                .map_or("38400".to_owned(), Value::to_string);
+            let baud: u32 = prompt.ask_parsed("Baud rate", "--transport", Some(&baud))?;
+            vec![device, ("baud", baud.into())]
+        }
+        TransportKind::File => vec![ask("path", "File to follow", None)?],
+        TransportKind::Dir => vec![ask("path", "Folder", None)?],
     };
     for (key, value) in settings {
         transport.insert(key.to_owned(), value);
@@ -301,13 +328,60 @@ fn ask_transport(
     Ok(transport)
 }
 
-/// The transport as `--transport` writes it: its kind, then its settings.
-fn describe(transport: &Map<String, Value>) -> String {
+/// Asks for the MQTT settings, and removes the ones the answers rule out from `transport`.
+fn ask_mqtt(
+    prompt: &mut Prompt,
+    transport: &mut Map<String, Value>,
+) -> anyhow::Result<Vec<(&'static str, Value)>> {
+    let known = transport.contains_key("host");
+    let mut settings = vec![
+        ask_setting(prompt, transport, "host", "Broker (host:port)", None)?,
+        ask_setting(prompt, transport, "topic", "Topic, wildcards allowed", None)?,
+    ];
+    let tls =
+        !known || transport.contains_key("tls_ca") || transport.get("tls") == Some(&true.into());
+    let tls = prompt.ask_yes_no("Connect over TLS?", "--transport", tls)?;
+    settings.push(("tls", tls.into()));
+    if !tls {
+        transport.remove("tls_ca");
+    }
+    let login = !known || transport.contains_key("username");
+    if prompt.ask_yes_no("Does the broker ask for a login?", "--transport", login)? {
+        let question = "File holding the password (full path)";
+        settings.extend([
+            ask_setting(prompt, transport, "username", "Username", None)?,
+            ask_setting(prompt, transport, "password_file", question, None)?,
+        ]);
+    } else {
+        transport.remove("username");
+        transport.remove("password_file");
+    }
+    Ok(settings)
+}
+
+/// Asks for one text setting, offering the value `transport` has, else `default`.
+fn ask_setting(
+    prompt: &mut Prompt,
+    transport: &Map<String, Value>,
+    key: &'static str,
+    question: &str,
+    default: Option<&str>,
+) -> anyhow::Result<(&'static str, Value)> {
+    let offered = transport.get(key).and_then(Value::as_str).or(default);
+    let answer = prompt.ask(question, "--transport", offered)?;
+    Ok((key, answer.into()))
+}
+
+/// The transport as `--transport` writes it: its kind, then its settings, without the values
+/// that can hold a secret.
+pub fn describe(transport: &Map<String, Value>) -> String {
+    const SECRET_KEYS: [&str; 5] = ["token", "headers", "auth_header", "body", "subscribe"];
     let settings =
         transport
             .iter()
             .filter(|(key, _)| *key != "kind")
             .map(|(key, value)| match value {
+                _ if SECRET_KEYS.contains(&key.as_str()) => format!("{key}=(hidden)"),
                 Value::String(text) => format!("{key}={text}"),
                 other => format!("{key}={other}"),
             });
@@ -385,6 +459,16 @@ mod tests {
     use super::*;
     use crate::instances::Instance;
     use crate::testutil::{machine, producer, request_keys, write_answer, Machine};
+
+    #[test]
+    fn describe_hides_secrets() {
+        let spec = "kind=http-server,bind=0.0.0.0:8080,token=s3cret";
+        let transport = ajar_tooling::transport::parse(spec).unwrap();
+        assert_eq!(
+            describe(&transport),
+            "http-server bind=0.0.0.0:8080 token=(hidden)"
+        );
+    }
 
     /// A producer whose bus nothing listens on, so the preflight's network steps fail.
     fn on_a_closed_bus() -> Invite {

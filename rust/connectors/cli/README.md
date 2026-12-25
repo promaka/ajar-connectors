@@ -42,10 +42,31 @@ ajar-connectors join radar-1.invite --transport tcp-client:10.0.0.6:30003
 ajar-connectors join radar-1.invite --transport kind=tcp-server,bind=0.0.0.0:10110,framing=line
 ```
 
+For MQTT, `join` also asks for the topic, TLS and the broker login:
+
+```sh
+ajar-connectors join radar-1.invite \
+  --transport kind=mqtt,host=broker:8883,topic=tracks/#,tls=true,username=radar-1,password_file=/etc/ajar/mqtt.password
+```
+
 The menu offers the common kinds; the others, and settings beyond an address,
 go in `--transport` as `kind=<kind>,<key>=<value>,...`. A transport in the
 invite can't be changed at join. An egress connector also needs a target,
 asked for or given with `--target`.
+
+`settings` shows what a connector is set to, and changes its transport, or the
+target of an egress connector:
+
+```sh
+ajar-connectors settings radar-1      # shows, then asks, offering the current values
+ajar-connectors settings radar-1 --transport tcp-client:10.0.0.6:30003
+ajar-connectors settings tak-1 --target tls://takserver:8089
+```
+
+It checks the new value first. A running connector is restarted; if it does not
+start, it goes back to the old value. `--transport` replaces every setting of the
+transport, so give them all. A transport the invite sets can't be changed here
+either. The connector's own options are in the `settings.toml` it names.
 
 When the connector's keys must never leave this machine, ask for an invite
 instead:
@@ -68,11 +89,12 @@ ajar-connectors join radar-1.invite   # the invite that answers it
 | `request <type> <id>` | makes the keys here and the request file for the operator |
 | `run <type>[@version] <config>` | runs a connector in the foreground with a config file |
 | `start`, `stop`, `logs`, `remove` `<id>` | one instance |
+| `settings <id>` | shows what an instance is set to; changes its transport or target, and restarts it if it runs |
 | `status` | every instance and whether it runs |
 | `check <id>`, `check --config <file> [--consumer <id>]` | the preflight `join` runs |
 
 Every question has a flag, so scripts can pass flags instead. `setup`,
-`install`, `update`, `uninstall`, `join`, `request` and `remove` show a plan
+`install`, `update`, `uninstall`, `join`, `request`, `settings` and `remove` show a plan
 first and ask to continue; `--yes` skips that.
 
 ## Folders

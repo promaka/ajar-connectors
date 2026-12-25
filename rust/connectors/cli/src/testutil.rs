@@ -132,3 +132,10 @@ pub fn request_keys(machine: &Machine) -> RequestKeys {
     store_request_keys(&machine.root, producer().connector_id(), &keys).unwrap();
     keys
 }
+
+/// Replaces the installed fake binary with a shell script running `body`.
+#[cfg(target_os = "linux")]
+pub fn install_script(root: &Root, body: &str) {
+    let binary = root.connectors_dir().join("adsb/0.6.7/ajar-adsb");
+    std::fs::write(binary, format!("#!/bin/sh\n{body}\n")).unwrap();
+}

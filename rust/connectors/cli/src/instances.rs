@@ -151,7 +151,7 @@ impl Instance {
         self.save_record()
     }
 
-    fn save_record(&self) -> anyhow::Result<()> {
+    pub fn save_record(&self) -> anyhow::Result<()> {
         // Written beside the record and renamed over it, so a crash never leaves half a file.
         let record_path = self.dir.join(RECORD_FILE);
         let new_path = self.dir.join(format!("{RECORD_FILE}.new"));
@@ -191,6 +191,11 @@ impl Instance {
 
     pub fn connector_id(&self) -> &ConnectorId {
         self.record.invite.connector_id()
+    }
+
+    /// The connector's own options, which the user edits.
+    pub fn settings_path(&self) -> PathBuf {
+        self.dir.join(SETTINGS_FILE)
     }
 
     pub fn log_path(&self) -> PathBuf {
@@ -301,7 +306,7 @@ impl Instance {
 
     /// Writes `config.toml` from `settings.toml` and the invite, and returns its path.
     fn write_connector_config(&self) -> anyhow::Result<PathBuf> {
-        let settings_path = self.dir.join(SETTINGS_FILE);
+        let settings_path = self.settings_path();
         let settings_text = std::fs::read_to_string(&settings_path)
             .with_context(|| format!("reading {}", settings_path.display()))?;
         let settings: Table = toml::from_str(&settings_text)
@@ -904,18 +909,11 @@ mod tests {
         assert_eq!(instance.state().unwrap(), ProcessState::Died(999999));
     }
 
-    /// Replaces the installed fake binary with a shell script running `body`.
-    #[cfg(target_os = "linux")]
-    fn install_script(machine: &crate::testutil::Machine, body: &str) {
-        let binary = machine.root.connectors_dir().join("adsb/0.6.7/ajar-adsb");
-        std::fs::write(binary, format!("#!/bin/sh\n{body}\n")).unwrap();
-    }
-
     #[cfg(target_os = "linux")]
     #[test]
     fn started_connector_runs_until_stopped() {
         let machine = machine();
-        install_script(&machine, "while :; do sleep 0.1; done");
+        crate::testutil::install_script(&machine.root, "while :; do sleep 0.1; done");
         let invite = write_invite(&machine, &producer());
         let instance = create(&machine.root, &invite, version(), None, None).unwrap();
 
@@ -932,7 +930,7 @@ mod tests {
     #[test]
     fn connector_exiting_at_once_fails_the_start() {
         let machine = machine();
-        install_script(&machine, "echo bad config >&2; exit 3");
+        crate::testutil::install_script(&machine.root, "echo bad config >&2; exit 3");
         let invite = write_invite(&machine, &producer());
         let instance = create(&machine.root, &invite, version(), None, None).unwrap();
         let err = instance.start(&machine.root).unwrap_err();

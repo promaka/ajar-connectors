@@ -7,6 +7,15 @@ version follows semver (see CONTRIBUTING.md, "Releases").
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
+### Added
+
+- `settings` shows what an instance is set to, changes where it gets its feed or where
+  it delivers, and restarts it.
+- `join` offers MQTT and asks for its topic, TLS and broker login. The check logs
+  in to the broker and subscribes.
+
 ## [0.7.0] - 2026-12-03
 
 ### Added

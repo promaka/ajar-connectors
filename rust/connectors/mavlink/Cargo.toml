@@ -2,7 +2,7 @@
 [package]
 name = "ajar-mavlink"
 description = "Ajar ingress connector for MAVLink vehicle position telemetry (UAS / drones)."
-version = "0.7.0"
+version = "0.8.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -15,9 +15,10 @@ name = "ajar-mavlink"
 path = "src/main.rs"
 
 [features]
-# Inert unless a config sets kind = "dds"; --no-default-features drops it.
-default = ["dds"]
+# Inert unless a config sets their kind; --no-default-features drops them.
+default = ["dds", "mqtt"]
 dds = ["ajar-connector-common/dds"]
+mqtt = ["ajar-connector-common/mqtt"]
 
 [dependencies]
 ajar-connector.workspace = true

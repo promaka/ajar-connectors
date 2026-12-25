@@ -30,14 +30,14 @@ feature of `ajar-connector-common`.
 |---|---|---|
 | `dds` | `dds` | Every ingress connector, by default. `--no-default-features` drops it |
 | `serial` | `serial` | `ajar-ais-nmea`, by default |
-| `mqtt` | `mqtt` | None |
+| `mqtt` | `mqtt` | Every ingress connector, by default. `--no-default-features` drops it |
 | `rest-poll` | `rest-poll` | `ajar-generic`, by default |
 | `ws-client` | `websocket` | None |
 
 To add one to another connector, name the dependency's feature:
 
 ```bash
-cargo build --release -p ajar-asterix --features ajar-connector-common/mqtt
+cargo build --release -p ajar-asterix --features ajar-connector-common/websocket
 ```
 
 ## `udp-multicast`

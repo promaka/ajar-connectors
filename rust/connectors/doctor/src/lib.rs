@@ -145,7 +145,8 @@ pub async fn run(opts: &Options) -> Vec<Finding> {
                 producer.transport.as_ref(),
                 opts.timeout,
                 opts.connector_runs,
-            );
+            )
+            .await;
         }
         None => {
             for step in ["signing key", "spool", "marking", "transport"] {

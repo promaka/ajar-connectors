@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-adsb"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
@@ -37,7 +37,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-ais-nmea"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-asterix"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
@@ -126,7 +126,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-connectors"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ajar-doctor",
  "ajar-tooling",
@@ -195,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-generic"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
@@ -238,7 +238,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-gmti"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-klv"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-mavlink"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
@@ -294,7 +294,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-sapient"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
@@ -379,7 +379,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-stanag4586"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
@@ -398,7 +398,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-stanag4676"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
@@ -418,7 +418,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-tak-cot"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
