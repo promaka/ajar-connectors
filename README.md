@@ -147,8 +147,8 @@ setting.
 
 | Name | Sends to | Latest |
 |---|---|---|
-| [`tak-egress`](rust/connectors/tak-egress) | TAK Server and ATAK | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/tak-egress-v0.6.7) |
-| [`sapient-egress`](rust/connectors/sapient-egress) | A SAPIENT fusion node | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/sapient-egress-v0.6.7) |
+| [`tak-egress`](rust/connectors/tak-egress) | TAK Server and ATAK | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/tak-egress-v0.7.0) |
+| [`sapient-egress`](rust/connectors/sapient-egress) | A SAPIENT fusion node | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/sapient-egress-v0.7.0) |
 | [`generic-egress`](rust/connectors/generic-egress) | Any web service that takes JSON | [0.7.0](https://github.com/promaka/ajar-connectors/releases/tag/generic-egress-v0.7.0) |
 
 **For testing and deployment**

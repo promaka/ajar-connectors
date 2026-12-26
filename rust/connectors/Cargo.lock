@@ -318,7 +318,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-sapient-egress"
-version = "0.6.7"
+version = "0.7.0"
 dependencies = [
  "ajar-connector",
  "ajar-connector-common",
@@ -438,7 +438,7 @@ dependencies = [
 
 [[package]]
 name = "ajar-tak-egress"
-version = "0.6.7"
+version = "0.7.0"
 dependencies = [
  "ajar-connector-common",
  "anyhow",
