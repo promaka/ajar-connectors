@@ -116,6 +116,13 @@ Values are not reinterpreted: the deployment's policy owns the vocabulary.
 
 ### Join
 
+Whoever runs Ajar makes the invite. Keep the last part as it is: other channels are
+not signed, and the connector refuses what they carry.
+
+```sh
+ajar invite web-1 --consumer --connector generic-egress --egress-subject 'ajar.egress.signed.>'
+```
+
 Say which fields the service wants. Save this as `settings.toml`:
 
 ```toml

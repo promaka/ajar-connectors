@@ -38,6 +38,13 @@ The relay holds two certificates:
 
 ### Join
 
+Whoever runs Ajar makes the invite. Keep the last part as it is: another channel would
+send TAK data it can't read.
+
+```sh
+ajar invite tak-1 --consumer --connector tak-egress --egress-subject 'ajar.egress.cot.*'
+```
+
 To a TAK Server, with the certificate it issued. Save this as `settings.toml`:
 
 ```toml

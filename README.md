@@ -159,8 +159,8 @@ setting.
 | [`synthetic-radar`](rust/examples/synthetic-radar) | Made-up aircraft, already signed | [0.6.7](https://github.com/promaka/ajar-connectors/releases/tag/synthetic-radar-v0.6.7) |
 | [Helm chart](deploy/helm/connector) | Runs a connector on Kubernetes | [0.6.6](https://github.com/promaka/ajar-connectors/releases/tag/chart-v0.6.6) |
 
-The connectors that send out need an invite made with `--consumer`, and `join`
-asks where to deliver.
+The connectors that send out need a different invite, and `join` asks where to
+deliver. Each one's page gives both commands.
 
 Not on the list? [Write a connector](CONTRIBUTING.md#write-a-connector).
 
