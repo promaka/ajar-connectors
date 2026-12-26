@@ -10,7 +10,7 @@ replicaCount: 1
 image:
   repository: ""          # your own image, e.g. registry.you.mil/acme-radar
   registry: "ghcr.io/promaka"   # where the published connector images live
-  # REQUIRED — pin a real version. Set EITHER an explicit tag (e.g. "1.0.0") OR a
+  # Required. Set either an explicit tag (e.g. "1.0.0") or a
   # digest below. A floating "latest" / empty tag is rejected at render time.
   tag: ""
   digest: ""              # recommended for prod: pin by digest, e.g. sha256:…
@@ -20,11 +20,11 @@ imagePullSecrets: []
 
 # Standard config the SDK reads as environment variables.
 connector:
-  name: ""                # a published connector, e.g. "asterix" — resolves the image
+  name: ""                # a published connector, e.g. "asterix"; resolves the image
   sourceId: "demo-connector"        # must equal the AJAR_SOURCE_ID Ajar assigned you
   ingestPrefix: "ajar.ingest"       # subject is <prefix>.<sourceId>
   natsUrl: "nats://ajar-ajar-nats:4222"  # in-cluster NATS (or an external tls://… host)
-  # REQUIRED — the connector's TOML, passed as its first argument. Every
+  # Required. The connector's TOML, passed as its first argument. Every
   # connector on the shared runtime reads its identity, transport and key path
   # from this file; see each connector's <name>.example.toml.
   config: ""
@@ -37,8 +37,7 @@ signingSeed:
   existingSecret: ""                # RECOMMENDED: name of a Secret holding the seed
   secretKey: "seed"                 # key within that Secret (32 raw bytes)
   mountPath: "/etc/ajar/seed"       # where it's mounted; AJAR_SIGNING_SEED points here
-  # Dev only — let the chart create the Secret from an inline base64 value.
-  # NEVER use this in production; put the seed in your secret manager instead.
+  # Development only: the chart creates the Secret from an inline base64 value.
   create: false
   valueBase64: ""
 
@@ -75,12 +74,10 @@ serviceAccount:
   create: true
   name: ""
 
-# Hardened by default — must match Core's posture.
+# Hardened by default.
 podSecurityContext:
   runAsNonRoot: true
-  runAsUser: 65532                  # distroless nonroot uid — REQUIRED: distroless
-                                    # uses a non-numeric user, so without an explicit
-                                    # numeric uid the pod fails CreateContainerConfigError
+  runAsUser: 65532                  # distroless nonroot; runAsNonRoot needs a numeric uid
   seccompProfile:
     type: RuntimeDefault
 securityContext:

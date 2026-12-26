@@ -14,8 +14,8 @@ let event = EventBuilder::new("acme-radar-1", "mim:aircraft")
     .new_id()
     .now()
     .location(25.27, 51.52, 10600.0)
-    .attribute("speed", "231.50")                    // governed, m/s
-    .metadata("icao", "4CA2D6")                      // ungoverned, native id
+    .attribute("speed", "231.50")                    // metres a second
+    .attribute("source_uid", "4CA2D6")               // your equipment's own id
     .payload(raw_frame)                              // your bytes, verbatim
     .build()?;
 
@@ -31,7 +31,7 @@ or trusted.
 Byte-compatibility is the acceptance test: five independent SDK
 implementations reproduce the same golden vectors, and `ajar-conformance`
 proves any implementation offline. The wire contract, the mapping guide and
-the onboarding path live in the repository:
+the getting-started path live in the repository:
 <https://github.com/promaka/ajar-connectors>.
 
 The crate carries the vendored `event.proto` it compiles, pinned to the

@@ -58,6 +58,30 @@ them. Without a `source_uid`, every event of the connector shares one track.
 
 ## Configuration
 
+### Join
+
+Say which field of your data is which. Save this as `settings.toml`, with your own
+field names on the right of `timestamp_field`, `lat_field` and so on:
+
+```toml
+[mapping]
+format = "json"
+entity_type = "mim:object"
+timestamp_field = "observed_at"
+timestamp_format = "rfc3339"
+lat_field = "latitude"
+lon_field = "longitude"
+
+[mapping.attributes]
+speed = "speed"
+```
+
+```sh
+sudo ajar-connectors join json-1.invite --settings settings.toml
+```
+
+### Settings
+
 The connector config and the `[mapping]` block share one file. Three examples:
 
 | File | Source |

@@ -1,450 +1,284 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Transports
 
-The `[transport]` table in a connector's config says how native bytes arrive.
-`kind` picks the transport. An unknown key is a parse error. Keys without a
-default are required.
+How your equipment's data reaches the connector. `ajar-connectors join` asks for
+the common ones, and `ajar-connectors settings radar-1` changes them.
 
-The runtime reads at most `MAX_FRAME_BYTES` (64 KiB) per frame.
+| Your equipment... | Use |
+|---|---|
+| Sends network packets to one address | [`udp`](#udp) |
+| Sends network packets to a group address | [`udp-multicast`](#udp-multicast) |
+| Waits for you to connect to it | [`tcp-client`](#tcp-client) |
+| Connects to you | [`tcp-server`](#tcp-server) |
+| Has a serial cable | [`serial`](#serial) |
+| Publishes to an MQTT broker | [`mqtt`](#mqtt) |
+| Publishes on DDS or ROS 2 | [`dds`](#dds) |
+| Calls a web address (webhook) | [`http-server`](#http-server) |
+| Has a web API you ask | [`rest-poll`](#rest-poll) |
+| Has a WebSocket feed | [`ws-client`](#ws-client) |
+| Writes to a file | [`file`](#file) |
+| Drops files in a folder | [`dir`](#dir) |
+| Comes with its own program | [`exec`](#exec), or [`stdin`](#stdin) |
+| Was recorded with Wireshark | [`pcap-replay`](#pcap-replay) |
+
+Set any of them when you join:
+
+```sh
+sudo ajar-connectors join radar-1.invite --transport kind=udp,bind=0.0.0.0:8600
+```
+
+In a config file, the same settings go in the `[transport]` table, as below. The
+values shown for optional settings are the defaults, unless the comment says
+"unset". One message can be at most 64 KiB; a longer one is dropped.
+
+**Anything that can reach a `udp`, `udp-multicast` or `tcp-server` port can send
+data that the connector signs.** Keep those ports on a network you trust.
 
 ## Framing
 
-`tcp-client`, `tcp-server`, `file` and `stdin` take a `framing` key, `line` by
-default. `exec`, `serial` and `dir` are line-only.
+`tcp-client`, `tcp-server`, `file` and `stdin` need to know where one message ends:
 
-| `framing` | Frame |
+| `framing` | One message is |
 |---|---|
-| `line` | One newline-terminated line, without its line ending |
-| `length-delimited` | A 2-byte big-endian length, then the payload. It cannot exceed the frame limit |
-| `length-u32le` | A 4-byte little-endian length, then the payload. SAPIENT uses it over TCP |
+| `line` (default) | One line of text |
+| `length-delimited` | A 2-byte big-endian length, then the message |
+| `length-u32le` | A 4-byte little-endian length, then the message. SAPIENT uses this |
 
-A line over the limit is dropped and the stream resumes at the next newline.
+`exec`, `serial` and `dir` always read lines.
 
-## Build features
+## `udp`
 
-`udp-multicast`, `udp`, `tcp-client`, `tcp-server`, `file`, `dir`, `exec`,
-`stdin`, `http-server` and `pcap-replay` are always built. The others need a
-feature of `ajar-connector-common`.
-
-| `kind` | Feature | Shipped in |
-|---|---|---|
-| `dds` | `dds` | Every ingress connector, by default. `--no-default-features` drops it |
-| `serial` | `serial` | `ajar-ais-nmea`, by default |
-| `mqtt` | `mqtt` | Every ingress connector, by default. `--no-default-features` drops it |
-| `rest-poll` | `rest-poll` | `ajar-generic`, by default |
-| `ws-client` | `websocket` | None |
-
-To add one to another connector, name the dependency's feature:
-
-```bash
-cargo build --release -p ajar-asterix --features ajar-connector-common/websocket
+```toml
+[transport]
+kind = "udp"
+bind = "0.0.0.0:8600"        # the address and port to listen on
 ```
 
 ## `udp-multicast`
-
-Join a multicast group. One datagram is one frame.
 
 ```toml
 [transport]
 kind = "udp-multicast"
 bind = "0.0.0.0:6969"
 group = "239.2.3.1"
+interface = "192.168.1.20"   # optional, unset: this machine's address on the feed's network
 ```
 
-| Key | Default | Meaning |
-|---|---|---|
-| `bind` | | IPv4 `ip:port`. The socket binds the wildcard address on this port. The IP selects the joining NIC when `interface` is unset; `0.0.0.0` leaves it to the kernel |
-| `group` | | IPv4 group address |
-| `interface` | unset | IP of the NIC to join on. Set it on a dual-homed box, or the join follows the routing table and may hear nothing |
-
-Several receivers on one host can share a group. There is no authentication:
-anything that can reach the group gets frames signed by the connector.
-
-## `udp`
-
-Receive unicast datagrams. One datagram is one frame.
-
-```toml
-[transport]
-kind = "udp"
-bind = "0.0.0.0:8600"
-```
-
-| Key | Default | Meaning |
-|---|---|---|
-| `bind` | | IPv4 `ip:port` |
-
-There is no authentication, as for `udp-multicast`.
+Set `interface` on a machine with two networks, or it may hear nothing.
 
 ## `tcp-client`
-
-Dial a feed and read frames. A failed connection is retried every 2 s, and any
-read error reconnects, including an over-long frame.
 
 ```toml
 [transport]
 kind = "tcp-client"
-connect = "feed.example.mil:9000"
-framing = "line"
+connect = "radar.example:9000"
+framing = "line"             # optional
 ```
 
-| Key | Default | Meaning |
-|---|---|---|
-| `connect` | | `host:port` |
-| `framing` | `line` | See [Framing](#framing) |
-
-There is no TLS.
+It reconnects by itself. There is no TLS.
 
 ## `tcp-server`
-
-Listen for sources that push their feed. Each connection is framed on its own
-and their frames interleave. Frames share a bounded queue, and a full queue
-slows the pushers.
 
 ```toml
 [transport]
 kind = "tcp-server"
 bind = "0.0.0.0:9000"
-framing = "line"
+framing = "line"             # optional
 ```
 
-| Key | Default | Meaning |
-|---|---|---|
-| `bind` | | `ip:port`. A bad address stops startup |
-| `framing` | `line` | See [Framing](#framing) |
-
-There is no TLS or authentication: anything that can reach the port gets frames
-signed by the connector.
-
-## `http-server`
-
-Accept webhook deliveries. Each request body is one frame. HTTP/1.1 only, `POST`
-or `PUT`, with `Content-Length` or `chunked` bodies.
-
-```toml
-[transport]
-kind = "http-server"
-bind = "0.0.0.0:8443"
-path = "/hook"
-tls_cert = "/etc/ajar/webhook.crt"
-tls_key = "/etc/ajar/webhook.key"
-tls_client_ca = "/etc/ajar/senders-ca.crt"
-```
-
-| Key | Default | Meaning |
-|---|---|---|
-| `bind` | | `ip:port` |
-| `path` | `/` | The path a delivery must target. `hook`, `/hook` and `/hook/` are the same |
-| `token` | unset | Shared secret the sender puts in the `X-Ajar-Token` header. Needs TLS |
-| `tls_cert` | unset | PEM certificate chain. Set with `tls_key`, or neither |
-| `tls_key` | unset | PEM private key |
-| `tls_client_ca` | unset | PEM CA bundle. Senders must present a certificate chaining to it. Needs TLS |
-
-Prefer `tls_client_ca` where the sender can present a certificate. It
-authenticates the sender by key, where `token` is a bearer secret.
-
-Without TLS, deliveries and their contents are readable on the wire, so use
-plaintext only on a physically protected segment. The connector logs a warning
-at startup.
-
-`token` without TLS refuses to start. The secret would cross the wire in every
-delivery, and anyone who captured it could inject events the connector then
-signs.
-
-| Answer | When |
-|---|---|
-| 204 | Queued, or a request with no body, which is treated as a health probe and makes no frame |
-| 400 | Malformed request, or a head over 16 KiB or 64 lines |
-| 401 | Wrong or missing `token` |
-| 404 | Another path |
-| 405 | Another method |
-| 413 | Body over the frame limit |
-| 501 | A `Transfer-Encoding` other than `chunked` |
-| 503 | Pipeline saturated, with `Retry-After`. Nothing is shed unseen, so delivery is as durable as the sender's retry policy |
-
-A request must arrive within 30 s. An idle keep-alive connection closes after
-60 s.
-
-## `file`
-
-Follow a file a source appends to. The file must exist at startup. Rotation is
-noticed when the file becomes shorter than the read position, and reading
-restarts from its beginning.
-
-```toml
-[transport]
-kind = "file"
-path = "/var/log/feed.log"
-from_start = false
-framing = "line"
-```
-
-| Key | Default | Meaning |
-|---|---|---|
-| `path` | | The file |
-| `from_start` | `false` | Read existing content before following appends |
-| `framing` | `line` | See [Framing](#framing) |
-
-A line that is not valid UTF-8 is a read error. With a length prefix, bytes are
-held until the whole frame has arrived.
-
-## `dir`
-
-Read each file dropped into a directory, one line per frame. The directory must
-exist at startup. Subdirectories are ignored.
-
-```toml
-[transport]
-kind = "dir"
-path = "/data/drop"
-process_existing = false
-```
-
-| Key | Default | Meaning |
-|---|---|---|
-| `path` | | The directory |
-| `process_existing` | `false` | Also read files present at startup. Unset, they are skipped |
-
-A file is read once its size is the same on two consecutive polls, about a
-second apart, so have the source write elsewhere and rename into the directory
-if its transfers can stall.
-
-Read files are remembered by name, in memory, up to 100,000 names. The oldest is
-then forgotten, and read again if it is still there. Clean the directory as part
-of operations. After a restart, `process_existing = true` reads everything
-present again.
-
-## `exec`
-
-Run a command and read its stdout, one line per frame. The command starts on the
-first read. It is respawned after 1 s when it exits, and a failed spawn is
-retried every 2 s.
-
-```toml
-[transport]
-kind = "exec"
-command = "vendor-cli"
-args = ["--stream"]
-```
-
-| Key | Default | Meaning |
-|---|---|---|
-| `command` | | The program |
-| `args` | `[]` | Its arguments |
-
-## `stdin`
-
-Read this process's standard input: `producer | ajar-<connector> config.toml`.
-
-```toml
-[transport]
-kind = "stdin"
-framing = "line"
-```
-
-| Key | Default | Meaning |
-|---|---|---|
-| `framing` | `line` | See [Framing](#framing) |
-
-## `pcap-replay`
-
-Replay a recorded capture with its original timing. Each UDP payload is one
-frame. The capture is read into memory at startup.
-
-```toml
-[transport]
-kind = "pcap-replay"
-path = "/data/radar.pcap"
-port = 8600
-speed = 1.0
-loop = false
-max_gap_ms = 5000
-```
-
-| Key | Default | Meaning |
-|---|---|---|
-| `path` | | A classic pcap, Ethernet link type |
-| `speed` | `1.0` | Time scale, above 0. `10` is ten times faster |
-| `loop` | `false` | Replay forever |
-| `port` | unset | Only datagrams to this UDP port |
-| `max_gap_ms` | `5000` | Longest wait between frames, after `speed` is applied, so an idle recorder does not stall the replay |
-
-Convert a pcapng with `tshark -F pcap -r in.pcapng -w out.pcap`. Only IPv4/UDP
-is replayed, with or without 802.1Q tags. Other packets are skipped and counted.
-A capture with nothing to replay refuses to start.
-
-Without `loop`, the connector stays up after the last frame and does not exit, so
-a batch job must stop it with a signal.
+Several sources can connect at once. There is no TLS.
 
 ## `serial`
-
-Read an RS-232/422/485 device, one line per frame. The device opens on the first
-read, and a read error reopens it, so a reseated cable recovers. An open that
-fails is retried every 2 s.
 
 ```toml
 [transport]
 kind = "serial"
 device = "/dev/ttyUSB0"
-baud = 38400
+baud = 38400                 # optional
 ```
 
-| Key | Default | Meaning |
-|---|---|---|
-| `device` | | Device path |
-| `baud` | `38400` | Line speed |
-
-Repeated over-long lines usually mean a baud mismatch.
+Built into `ais-nmea` only. If lines are too long or garbled, `baud` is probably wrong.
 
 ## `mqtt`
-
-Subscribe to a topic. Each message payload is one frame. The source reconnects
-and resubscribes after a connection error.
 
 ```toml
 [transport]
 kind = "mqtt"
-host = "broker.example.mil:8883"
-topic = "sensors/+/tracks"
-tls = true
-username = "radar-1"
-password_file = "/etc/ajar/radar-1.mqtt"
+host = "broker.example:8883" # without a port: 8883 with TLS, 1883 without
+topic = "sensors/+/tracks"   # wildcards work
+tls = true                   # optional, false: check the broker with the system's certificates
+tls_ca = "/etc/ajar/ca.crt"  # optional, unset: check it with this file instead; turns TLS on
+username = "radar-1"         # optional, unset
+password_file = "/etc/ajar/radar-1.mqtt"  # optional, unset: needs username and TLS
+client_id = "radar-1"        # optional, random: set it only if the broker asks for one
 ```
 
-| Key | Default | Meaning |
-|---|---|---|
-| `host` | | `host:port`; the port is 8883 with TLS and 1883 without when omitted |
-| `topic` | | Wildcards allowed |
-| `tls` | `false` | Connect over TLS and check the broker against the system's root certificates |
-| `tls_ca` | unset | CA bundle the broker must chain to, in place of the system's roots; turns TLS on |
-| `username` | unset | Broker login |
-| `password_file` | unset | File holding the password; needs `username` and TLS |
-| `client_id` | random | Set it only when the broker's access rules name a client id |
+Messages sent while the connector is disconnected are missed (QoS 0). Two
+connectors with the same `client_id` keep disconnecting each other.
 
-It subscribes at QoS 0 with a clean session, so messages published while it is
-disconnected are not replayed. A password without TLS is refused at startup, as
-it would cross the network in the clear. Two clients under one `client_id` make
-the broker drop the earlier one, in a loop as each reconnects.
+## `dds`
+
+```toml
+[transport]
+kind = "dds"
+domain = 0                   # optional
+topic = "RadarTracks"        # exactly as published
+type_name = "Tracks::Track"  # exactly as published
+reliability = "best-effort"  # optional: or "reliable", if the publisher is too
+payload = "body"             # optional, see below
+interface_ip = "192.168.1.20"  # optional, unset: use only this network
+```
+
+If `topic`, `type_name` or `reliability` does not match, nothing arrives and there
+is no error. `ajar-connectors check` says which one is wrong.
+
+| `payload` | The connector gets |
+|---|---|
+| `body` | The message as published, in CDR |
+| `octets` | The bytes, when the type has one `sequence<octet>` field |
+| `string` | The text, when the type has one `string` field, such as ROS 2 `std_msgs/String` |
+
+`octets` and `string` skip samples in a delimited or parameter-list encoding. Only
+the default partition is read. The connector holds 4,096 samples, then drops the
+oldest.
+
+## `http-server`
+
+```toml
+[transport]
+kind = "http-server"
+bind = "0.0.0.0:8443"
+path = "/hook"                          # optional, "/"
+tls_cert = "/etc/ajar/webhook.crt"      # optional, unset: with tls_key
+tls_key = "/etc/ajar/webhook.key"
+tls_client_ca = "/etc/ajar/senders.crt" # optional, unset: senders must show a certificate from it
+token = "<secret>"                      # optional, unset: senders put it in X-Ajar-Token; needs TLS
+```
+
+Each `POST` or `PUT` body is one message, over HTTP/1.1. Prefer `tls_client_ca` to
+`token`. Without TLS, anyone on the network can read the data.
+
+| Answer | Meaning |
+|---|---|
+| 204 | Accepted. An empty body gets this too, and makes no message |
+| 400, 404, 405, 501 | A bad request, path, method or transfer encoding |
+| 401 | Wrong or missing `token` |
+| 413 | Over 64 KiB |
+| 503 | Too busy. Send it again after `Retry-After` |
+
+A request must arrive within 30 seconds.
+
+## `rest-poll`
+
+```toml
+[transport]
+kind = "rest-poll"
+url = "https://api.example.com/tracks"
+interval_secs = 30           # optional
+body = '{"area":"north"}'    # optional, unset: sends a POST with this JSON, not a GET
+records = "/data/tracks"     # optional, unset: where the list is; each item is one message
+auth_header = "Bearer <token>"  # optional, unset: or the oauth table, not both
+
+[transport.oauth]            # optional: OAuth 2.0 client credentials
+token_url = "https://auth.example.com/oauth2/token"
+client_id = "acme-1"
+client_secret_file = "/etc/ajar/acme-1.secret"
+scope = "tracks"             # optional, unset
+```
+
+Built into `generic` only. Use `records = ""` when the whole answer is a list.
+Without `records`, the whole answer is one message. A failed request is tried again
+at the next interval. An answer over 16 MiB is refused, and only the first page of a
+paged API is read.
 
 ## `ws-client`
-
-Dial a WebSocket feed. Each text or binary message is one frame. Nothing needs to
-reach the connector, so it works behind a firewall with no inbound path.
 
 ```toml
 [transport]
 kind = "ws-client"
 url = "wss://feed.example.com/stream"
-subscribe = '{"action":"subscribe","channel":"tracks"}'
+subscribe = '{"action":"subscribe","channel":"tracks"}'  # optional, unset: sent on every connect
 
-[transport.headers]
+[transport.headers]          # optional
 Authorization = "Bearer <token>"
 ```
 
-| Key | Default | Meaning |
-|---|---|---|
-| `url` | | `ws://` or `wss://` |
-| `subscribe` | unset | Text message sent after every handshake, including reconnects |
-| `headers` | none | Extra handshake headers, usually authentication |
+No released connector includes it: see [Build features](#build-features). Most feeds
+send nothing until they get a `subscribe` message. The server's certificate must come
+from a public authority.
 
-Most feeds need `subscribe`. Without it the connection succeeds and then nothing
-arrives.
-
-A `wss://` server must chain to a public web root, because a private CA cannot
-be configured. A dropped connection is retried with a backoff from 1 s to 30 s.
-A message over the frame limit is dropped whole.
-
-## `rest-poll`
-
-Request a URL on an interval: a GET, or a POST when `body` is set. Each
-response body is one frame or, with `records`, each element of a JSON array in
-the response is one frame. A failed poll or an error status is logged and
-retried at the next interval.
+## `file`
 
 ```toml
 [transport]
-kind = "rest-poll"
-url = "https://api.example.com/tracks/query"
-interval_secs = 30
-body = '{"area":{"lat":60.0,"lon":10.0,"radius_m":100000}}'
-records = "/tracks"
-
-[transport.oauth]
-token_url = "https://auth.example.com/oauth2/token"
-client_id = "acme-tracks-1"
-client_secret_file = "/etc/ajar/acme-tracks-1.client-secret"
+kind = "file"
+path = "/var/log/feed.log"   # must exist when the connector starts
+from_start = false           # optional: true also reads what is already there
+framing = "line"             # optional
 ```
 
-| Key | Default | Meaning |
-|---|---|---|
-| `url` | | The URL |
-| `interval_secs` | `30` | Seconds between polls, at least 1. The first poll is immediate |
-| `body` | unset | Request body, sent as a POST with `application/json` |
-| `auth_header` | unset | `Authorization` header value |
-| `oauth` | unset | OAuth 2.0 client credentials, below. Exclusive with `auth_header` |
-| `records` | unset | Path to an array in the response: member names after `/`, as `"/data/tracks"`, or `""` for a top-level array |
+It follows new lines, and starts again from the top when the file gets shorter.
 
-With `records`, each element becomes one frame with the exact bytes it had in
-the response, so the event payload holds that record and not the whole
-response. An element over the frame limit is dropped with a warning; the rest
-of the response is still delivered. Without `records`, a body over the frame
-limit is dropped.
-
-`oauth` fetches a bearer token with the client credentials grant, sending
-`client_id` and the secret in the form body. The token is reused until 30 s
-before its `expires_in`. A 401 from the API drops it, so the next poll fetches
-a new one.
-
-| `oauth` key | Default | Meaning |
-|---|---|---|
-| `token_url` | | The token endpoint |
-| `client_id` | | The client id |
-| `client_secret_file` | | A file holding the client secret on one line |
-| `scope` | unset | The `scope` to request |
-
-A request times out after 30 s, and a response over 16 MiB is refused. There is
-no pagination; a paginated API needs a purpose-built connector.
-
-## `dds`
-
-Subscribe to one topic on a DDS domain. The connector is one more reader, so
-nothing changes on the publisher's side.
+## `dir`
 
 ```toml
 [transport]
-kind = "dds"
-domain = 0
-topic = "RadarTracks"
-type_name = "Tracks::Track"
-reliability = "best-effort"
-payload = "body"
+kind = "dir"
+path = "/data/drop"          # must exist when the connector starts
+process_existing = false     # optional: true also reads files already there
 ```
 
-| Key | Default | Meaning |
-|---|---|---|
-| `domain` | `0` | 0 to 232 |
-| `topic` | | Topic name, exactly as published |
-| `type_name` | | The publisher's registered type name, exactly |
-| `reliability` | `best-effort` | `best-effort` pairs with any publisher and lost samples are not resent. `reliable` pairs only with reliable publishers |
-| `payload` | `body` | What the parser receives, see below |
-| `interface_ip` | unset | Use only the NIC holding this IP, for a box with the domain on one LAN |
+A file is read once it stops growing for about a second, so write it elsewhere and
+move it in. Files stay in the folder, so clean it up: past 100,000 names the oldest
+are read again. With `process_existing = true`, a restart reads everything again.
 
-A mismatch in topic, type name or reliability produces silence, not an error.
-`ajar-connectors check` says which it is. Only the default partition is joined.
+## `exec`
 
-CI runs this transport against ROS 2 Jazzy publishers of `std_msgs/String`, one on
-Fast DDS and one on Cyclone DDS.
+```toml
+[transport]
+kind = "exec"
+command = "vendor-cli"
+args = ["--stream"]          # optional
+```
 
-| `payload` | The parser receives |
-|---|---|
-| `body` | The serialized CDR body as the publisher wrote it, without the encapsulation header |
-| `octets` | The bytes of a struct whose only field is a `sequence<octet>` |
-| `string` | The text of a struct whose only field is a `string`, such as ROS 2 `std_msgs/String` |
+It reads what the program prints, and starts it again if it stops.
 
-`octets` and `string` work only on plain CDR, CDR2 and XCDR2 bodies. Delimited and
-parameter-list encodings carry headers before the first field. A sample that does
-not fit the shape is skipped with a warning. A typed struct wants
-`payload = "body"`.
+## `stdin`
 
-A frame over the limit is dropped whole. The reader holds up to 4,096 samples
-and then drops the oldest.
+```toml
+[transport]
+kind = "stdin"
+framing = "line"             # optional
+```
+
+For a connector you run by hand: `producer | ajar-generic config.toml`.
+
+## `pcap-replay`
+
+```toml
+[transport]
+kind = "pcap-replay"
+path = "/data/radar.pcap"
+port = 8600                  # optional, unset: only packets to this UDP port
+speed = 1.0                  # optional: 10 is ten times faster
+loop = false                 # optional: true replays forever
+max_gap_ms = 5000            # optional: the longest wait between packets
+```
+
+It replays IPv4 UDP packets from a classic pcap. Convert a pcapng with
+`tshark -F pcap -r in.pcapng -w out.pcap`. Without `loop`, the connector stays up
+after the last packet.
+
+## Build features
+
+To add `serial`, `rest-poll` or `ws-client` to a connector that does not have it,
+build it yourself with the feature `serial`, `rest-poll` or `websocket`:
+
+```bash
+cargo build --release -p ajar-asterix --features ajar-connector-common/websocket
+```
+
+`mqtt` and `dds` are in every connector that reads into Ajar.
+`--no-default-features` leaves them out.
+
+[Back to the start](../README.md#find-what-you-need)

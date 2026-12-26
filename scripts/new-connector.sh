@@ -360,10 +360,8 @@ cat > "$dir/src/main.rs" <<EOF
 // SPDX-License-Identifier: Apache-2.0
 //! <Your format> ingress connector.
 //!
-//! All the moving parts — config, key, mTLS NATS, the transport, the
-//! seal-and-publish loop, health, shutdown — live in \`ajar_connector_common\`.
-//! This binary is only the wiring: read config, build the parser, open the
-//! transport, run.
+//! Reads the config, builds the parser, opens the transport and runs.
+//! \`ajar_connector_common\` does the rest.
 
 use ajar_connector_common::{open_source, run, Config};
 use ajar_${snake}::${pascal}Parser;
@@ -419,29 +417,28 @@ cat > "$dir/$name.example.toml" <<EOF
 source_id = "$name-1"
 
 # Where Core listens. Production is tls://<host>:443 with the AJAR_TLS_* env set
-# (see the repository README); nats://… is for local development only.
+# (see docs/how-it-works.md, The keys); nats://… is for local development only.
 nats_url = "nats://127.0.0.1:4222"
 
 # Publishes to <subject_prefix>.<source_id>. Leave as-is unless Core says otherwise.
 subject_prefix = "ajar.ingest"
 
 # The connector's own Ed25519 signing seed: 32 raw bytes, or a 64-char hex file.
-# Secret — never commit it, never share it.
+# Secret: never commit or share it.
 signing_key_path = "./$name-1.seed"
 
 # Hostility to stamp on a feed that carries none. Leave unset to assert nothing.
 # default_hostility = "Unknown"
 
 # The security marking every event carries, stamped inside its signature.
-# Every field is optional; see the repository README, section 7f.
+# Every field is optional; see docs/deploy.md, Security markings.
 # [marking]
 # classification = "restricted"
 # releasable_to = ["GBR", "ITA"]
 # caveats = ["EXERCISE"]
 
-# How bytes reach the connector. Any transport in the repository README's
-# transport table works here; this one reads newline-delimited frames pushed
-# over TCP. Others: udp, udp-multicast, tcp-client, http-server, file, dir,
+# How bytes reach the connector. Any transport in docs/transports.md
+# works here; this one reads newline-delimited frames pushed over TCP. Others: udp, udp-multicast, tcp-client, http-server, file, dir,
 # exec, stdin, pcap-replay, serial, mqtt, rest-poll, ws-client, dds.
 [transport]
 kind = "tcp-server"
@@ -510,7 +507,7 @@ cat <<EOF
 created rust/connectors/$name  (crate $crate)
 
   src/$snake.rs
-      the parser: edit decode() and to_event(), keep the tests honest
+      the parser: edit decode() and to_event(), and update the tests
   src/main.rs
       the wiring; no changes needed
   $name.example.toml

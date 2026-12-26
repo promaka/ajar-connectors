@@ -226,8 +226,8 @@ fn check_signing_key(out: &mut Vec<Finding>, cfg: &ProducerInputs) {
                 "signing key",
                 format!("{e:#}"),
                 "The seed file must be exactly 32 raw bytes or 64 hex characters. If you have \
-                 an OpenSSL-generated PEM, extract the seed as shown in the onboarding guide \
-                 (Keys section), or ask the operator for a new invite.",
+                 an OpenSSL-generated PEM, extract the seed with `openssl pkey -in key.pem \
+                 -outform DER | tail -c 32`, or ask the operator for a new invite.",
             ));
             return;
         }
@@ -493,8 +493,7 @@ fn check_policy(
                 "TLS is required (tls:// URL or AJAR_REQUIRE_TLS) but no AJAR_TLS_* is set",
                 "The runtime refuses to connect in cleartext when TLS is demanded. Export \
                  AJAR_TLS_CA, AJAR_TLS_CERT and AJAR_TLS_KEY pointing at the CA bundle, \
-                 client certificate and key from your operator (the onboarding guide's \
-                 Production behaviour section shows the exact block).",
+                 client certificate and key from your operator.",
             ));
             None
         }

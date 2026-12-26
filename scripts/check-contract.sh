@@ -3,8 +3,8 @@
 #
 # Flags drift between the vendored contract and the known-good hashes.
 # Core is private, so the vendored copy is the SDK's source of truth; if it
-# changes without an intentional re-vendor + hash bump, the golden vectors may
-# silently stop meaning anything. This guards that.
+# changes without an intentional re-vendor + hash bump, the golden vectors no
+# longer prove compatibility.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

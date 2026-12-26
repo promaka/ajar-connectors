@@ -92,6 +92,14 @@ The match is on the exact entity type, not its parents.
 
 ## Configuration
 
+### Join
+
+```sh
+sudo ajar-connectors join sapient-out-1.invite --target <fusion-node>:7777
+```
+
+### Settings
+
 `ajar-connectors join` writes the config: the first four keys come from the
 invite and from `join --target`, and the `[sapient]` table from the instance's
 `settings.toml`. To run the connector by hand, start from

@@ -3,7 +3,7 @@
 #
 # Regenerates cpp/embedded/generated/event.pb.{c,h} (nanopb, no-heap static
 # types) from the vendored event.proto + cpp/embedded/event.options. The output
-# is committed so a build needs only the vendored nanopb runtime — run this only
+# is committed so a build needs only the vendored nanopb runtime. Run this only
 # after re-vendoring the contract or changing the .options sizing.
 #
 # Requires: protoc, and the nanopb generator on PATH (pip install nanopb).

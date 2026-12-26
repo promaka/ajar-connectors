@@ -41,13 +41,13 @@ Four rules the wire format does not express but Ajar enforces:
 
 | Field | Requirement |
 |---|---|
-| `id` | UUIDv7. Fresh per event — never your source's native identifier |
+| `id` | UUIDv7. Fresh per event, never your source's native identifier |
 | `timestamp` | RFC 3339 |
 | `attributes` | Sorted by `key`, keys unique. See §2 |
 | `source_id` | Must match the identity the signing key is registered against |
 
-A native identifier (ICAO address, MMSI, track number) belongs in `metadata`,
-never in `id`. From ontology revision 3 it is also governed, as the attribute
+A native identifier (ICAO address, MMSI, track number) belongs in the
+`source_uid` attribute, never in `id`. From ontology revision 3 it is also governed, as the attribute
 pair `alt_id` and `alt_id_standard`, when its standard is one the contract
 names; the Ajar-shipped connectors set both.
 
@@ -58,13 +58,12 @@ and what Ajar hashes.
 
 **Protobuf serialization is not canonical in general.** The specification does
 not require a field order, and implementations differ. The five SDKs here use
-five different encoders — prost, Go protobuf, libprotobuf, nanopb, Python
-protobuf — so byte-identity between them is an empirical property that is tested,
-not a guarantee inherited from protobuf.
+five different encoders (prost, Go protobuf, libprotobuf, nanopb, Python
+protobuf), so tests check that their bytes are identical.
 
 Three things hold it together:
 
-1. The contract declares **no map fields** — the one proto construct with
+1. The contract declares **no map fields**, the one proto construct with
    unspecified ordering.
 2. The caller supplies `attributes` **sorted by key, with unique keys**. This is
    the one rule an implementation can violate on its own; a non-canonical
@@ -77,7 +76,7 @@ specification rather than assuming your protobuf library agrees with ours. Each
 vector pairs a fixture in [`vendor/contract/corpus/`](../vendor/contract/corpus/)
 with the exact canonical bytes and their SHA-256.
 
-Verify with `ajar-conformance` (see §6) — no network, no Core.
+Verify with `ajar-conformance` (see §6). It needs no network and no Core.
 
 ## 3. The seal
 
@@ -99,7 +98,7 @@ cargo run --manifest-path rust/Cargo.toml -p ajar-verify -- --key <64-hex-chars>
 A 64-byte envelope carries no canonical bytes. It is well-formed and can verify,
 so the caller decides whether an empty event means anything.
 
-The envelope is **bare** — no algorithm identifier, no key identifier, no signing
+The envelope is **bare**: no algorithm identifier, no key identifier, no signing
 time. The algorithm is fixed by this contract version; the key is identified by
 `source_id`; the time is the event's own `timestamp`. This is frozen for `v1`
 (§7).
@@ -108,8 +107,9 @@ Signature algorithm: **Ed25519** (RFC 8032), 32-byte seed, 32-byte public key.
 
 > **Procurement note.** Ed25519 is absent from BSI TR-02102-1, SOG-IS 1.3 and
 > ECCG 2.0. If your accreditation requires an approved-list signature scheme,
-> raise it before you build — see [COMPATIBILITY.md](../COMPATIBILITY.md#cryptographic-lifecycle)
-> for how algorithm changes are handled without breaking the wire format.
+> raise it before you build. See [changing the
+> algorithm](#changing-the-signature-algorithm) for how that is handled without
+> breaking the wire format.
 
 ## 4. Publishing
 
@@ -122,7 +122,7 @@ ajar.ingest.<source_id>
 One subject per registered identity. The subject scheme is frozen for `v1`.
 
 Transport security is mTLS in production; the client certificate CN is the
-`source_id`. The connector holds no Ajar secrets — only its own signing key.
+`source_id`. The connector holds no Ajar secrets, only its own signing key.
 
 ## 5. Attributes and the ontology
 
@@ -148,15 +148,15 @@ Consequences:
   `Pending`, `Unknown`, `Faker`, `Joker`. Lower-case `friendly` is not governed,
   so the track loses its affiliation on the picture.
 - Units are yours to normalise. Governed `speed` is m/s, `vertical_rate` m/s,
-  `course` degrees. Keep the native units in `metadata`.
+  `course` degrees. Keep the native value as its own attribute, such as `speed_kn`.
 
-Full reference: [ATTRIBUTES.md](../rust/connectors/ATTRIBUTES.md).
+Full reference: [Mapping](mapping-to-mim.md).
 
 > The machine-readable ontology is vendored at
 > [`vendor/contract/ontology.json`](../vendor/contract/ontology.json) and is the
 > authoritative list of entity types, attribute schemas and vocabularies. The
-> Rust connectors and the C++ SDK validate against it; the Connector Brief from
-> your operator names which revision their Core runs.
+> Rust connectors and the C++ SDK validate against it. Ask
+> your operator which revision their Core runs.
 
 ## 6. Proving conformance
 
@@ -166,8 +166,7 @@ ajar-conformance run --impl ./your-connector
 
 Feeds each corpus fixture to your implementation, captures the bytes it emits,
 and diffs them against the vectors. Exit 0 or 1, with a machine-readable report.
-Runs offline in your CI. Green means your bytes are the bytes Ajar accepts —
-without asking us.
+Runs offline in your CI. Green means your bytes are the bytes Ajar accepts.
 
 ## 7. What is frozen
 
@@ -188,9 +187,17 @@ We **may**, all additively:
 A breaking shape becomes a **new** `schema_version` running alongside `v1`. Your
 `v1` implementation keeps being accepted; migration is optional.
 
-**The signature algorithm is lifecycled separately from the wire format** — the
+**The signature algorithm is lifecycled separately from the wire format**: the
 envelope layout is frozen, the algorithm inside it is not guaranteed forever.
-See [COMPATIBILITY.md](../COMPATIBILITY.md).
+
+### Changing the signature algorithm
+
+No algorithm is safe forever, and national approved lists change. When this one
+has to change:
+
+- it is announced with a date, never changed silently;
+- the new algorithm is a new envelope version, accepted alongside the old one;
+- events sealed with the old algorithm stay verifiable through the notice period.
 
 ## 8. Getting registered
 
@@ -207,4 +214,6 @@ ajar-tak-cot --profile ./your-config.toml
 endpoint and credentials.
 
 Your private seed never leaves your environment, and neither does your source
-code — only the profile document and the agreed data contract.
+code. You share only the profile document and the agreed data contract.
+
+[Back to the start](../README.md#find-what-you-need)

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 #
-# Measure what one connector costs, so the numbers in the README's footprint
+# Measure what one connector costs, so the numbers in docs/deploy.md's footprint
 # section can be reproduced on any machine: binary size, resident memory at
 # idle and under load, and throughput for a feed of N records signed and
 # published to a bus.

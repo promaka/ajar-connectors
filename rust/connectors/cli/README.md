@@ -115,7 +115,7 @@ the instance's `settings.toml`; a setting the invite decides is refused there.
 
 ## Limits
 
-- Connectors run as background processes with a pid file. Nothing restarts a
-  connector after a crash or a reboot.
+- Connectors run as background processes with a pid file. Restarting one after a
+  crash or a reboot takes [a systemd service](../../../docs/deploy.md#keep-it-running).
 - `start` runs on Linux only. On other systems use `run`.
 - Connectors are released for x86_64 and aarch64 Linux with glibc.
