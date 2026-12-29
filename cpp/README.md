@@ -64,7 +64,7 @@ for (const auto& fault : ajar::validate(event))
 ```
 
 It also names every attribute Ajar doesn't know, such as `source_uid`. That is fine:
-Ajar keeps those as metadata, unless the site is in strict mode.
+Ajar keeps those as metadata.
 
 The template does this with `--check`, which exits 1 on a fault, so it can run in
 your CI.

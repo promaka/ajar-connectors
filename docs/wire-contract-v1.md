@@ -33,7 +33,7 @@ message Event {
   double   confidence     = 9;
   string   received_at    = 10;
   repeated Attribute attributes = 11;   // governed by the ontology
-  repeated Attribute metadata   = 12;   // ungoverned passthrough
+  repeated Attribute metadata   = 12;   // fields the ontology does not declare; filled in by Ajar
 }
 ```
 
@@ -126,17 +126,19 @@ Transport security is mTLS in production; the client certificate CN is the
 
 ## 5. Attributes and the ontology
 
-`entity_type` and `attributes` are governed by Ajar's ontology. `metadata` is not
-governed and is always accepted.
+Ajar checks `entity_type` and `attributes` against its ontology:
 
-**The failure mode to understand before you build:** nothing fails at your
-end. Ajar rejects an unrecognised `entity_type` on every site. An attribute the
-entity type does not declare, or a value outside its vocabulary, unit or range,
-is handled by the site's mode: in graceful mode, the default, it is moved out of
-the governed attributes into metadata, where it is kept and signed but policy
-cannot see it, the typed picture does not show it, and anonymised coalition
-egress strips it; in strict mode the whole event is rejected. Your connector
-runs, seals and publishes successfully either way.
+- An unknown `entity_type`, or a missing required location or attribute, is
+  **rejected**.
+- An attribute the type does not declare, or one with an invalid value, is
+  **moved to `metadata`** and the event is accepted. Metadata is kept, but policy
+  cannot see it and anonymised coalition egress strips it.
+
+Send every field in `attributes` and leave `metadata` empty. The field stays in
+the contract because Ajar fills it in on the events it sends out.
+
+**Your connector gets no error in either case.** It publishes successfully, and
+the problem only shows on Ajar's side.
 
 Consequences:
 

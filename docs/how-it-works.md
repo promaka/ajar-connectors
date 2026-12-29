@@ -33,10 +33,10 @@ along.
 
 Ajar checks each event in this order:
 
-1. **Signature.** Was it signed with the key registered for this connector?
-2. **Policy.** May this connector send this kind of thing, this often?
-3. **Names.** Is it a kind of thing Ajar knows? Fields it does not know are set
-   aside as metadata. A site in strict mode refuses the event instead.
+1. **Sender.** Is this connector registered, and within its rate limit?
+2. **Signature.** Was the event signed with that connector's key?
+3. **Names.** Is it a type Ajar knows? Fields it does not know are kept as metadata.
+4. **Policy.** Do this site's rules allow it?
 
 What passes is stored and signed again with Ajar's own key. An outgoing
 connector, or your app, checks that key.

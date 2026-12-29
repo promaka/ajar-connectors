@@ -1,9 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Mapping: names and units
 
-Your equipment says "type 3, 450 knots". Ajar needs `mim:aircraft`, speed
-`231.50` in metres a second. Mapping is that translation. You need this page when
-you send from your own code, set up the `generic` connector, or write a connector.
+Mapping turns your equipment's fields into the names and units Ajar uses. A radar
+may report "type 3, 450 knots"; Ajar expects the type `mim:aircraft` and a `speed`
+of `231.50` metres a second.
+
+You need this page to send from your own code, set up the `generic` connector, or
+write a connector. The other connectors do the mapping for you.
 
 MIM is the NATO-community vocabulary Ajar uses. The exact list of names is
 [`vendor/contract/ontology.json`](../vendor/contract/ontology.json). Ask whoever
@@ -50,9 +53,9 @@ The other languages have the same calls.
 
 ## The rules
 
-1. **Send every field you have as an attribute.** Ajar keeps the names it knows
-   as attributes, and moves the others to metadata. A site in strict mode refuses
-   an event with an unknown attribute: there, send those fields with `metadata()`.
+1. **Send every field you have as an attribute.** Ajar keeps the ones it knows as
+   attributes and moves the rest to the event's metadata, so nothing is refused
+   for having an extra field.
 2. **Put the original bytes in `payload`.** Nothing is lost, even a field you
    can't map yet.
 3. **Convert to the units below, and keep the original** under a name that says
@@ -79,8 +82,8 @@ These are the common ones; the ontology file has all 22. Aircraft, vessels, land
 vehicles and facilities need a location. An unknown type is refused. For a type of
 your own, use `x:<your-name>:<type>` and ask for it to be registered.
 
-**"In the air" is not "an aircraft".** If the feed only says where a thing is, use
-`mim:object` and set `environment`.
+If the feed says a thing is in the air but not what it is, don't call it an
+aircraft. Use `mim:object` and set `environment` to `AIR`.
 
 ## Units
 
@@ -107,14 +110,19 @@ Some attributes take only these words, with exactly this spelling and case.
 | `environment`, on `mim:object` only | `AIR` `LAND` `SURFACE` `SUBSURFACE` `SPACE` `UNKNOWN` |
 | `alt_id_standard` | `ADEM` `AIS` `ASCA` `ASTERIX` `CoT` `ICAO24` `Link11` `Link16` `Link22` `MAVLink` `MIP2` `MIP31` `MaritimeTrack` `NFFI13` `NVG` `STANAG4676` `UDRA_ID` `UTID` `VMF` |
 
-`friendly` is not `Friend`: the event arrives, but the track loses its colour on
-the map. `Faker` and `Joker` are for exercises.
+Any other spelling is treated as an unknown field. For example, if you send
+`hostility` as `friendly` instead of `Friend`, the event is accepted but the map
+shows the track as unknown, not friendly.
+
+`Faker` and `Joker` are friendly tracks playing the enemy in an exercise.
 
 ## Which id
 
-`alt_id` is the id other systems know the thing by, and `alt_id_standard` says
-whose id it is. Send both or neither. An aircraft's address is `alt_id` `4CA2D6`
-with `alt_id_standard` `ICAO24`. Send `source_uid` as well.
+Always send `source_uid`, your equipment's own id for the thing.
+
+If the thing also has an id that other systems use, add two more attributes:
+`alt_id` for the id, and `alt_id_standard` for the kind of id. For an aircraft's
+address, that is `4CA2D6` and `ICAO24`. Send both or neither.
 
 ## Security markings
 
