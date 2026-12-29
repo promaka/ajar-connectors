@@ -46,7 +46,7 @@ tokio-serial = { version = "5", optional = true }
 # The *-no-provider features keep aws-lc-rs the only rustls crypto provider.
 rumqttc = { package = "rumqttc-v4-next", version = "0.35", default-features = false, features = ["use-rustls-no-provider"], optional = true }
 uuid = { workspace = true, features = ["v4"], optional = true }
-rustdds = { version = "0.14", default-features = false, optional = true }
+rustdds = { version = "0.15", default-features = false, optional = true }
 reqwest = { workspace = true, features = ["form"], optional = true }
 futures-util = { workspace = true, optional = true }
 tokio-tungstenite = { version = "0.30", default-features = false, features = [
