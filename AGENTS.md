@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# AGENTS.md — authoring an Ajar connector
+# AGENTS.md: authoring an Ajar connector
 
 This file is the spec for adding a **new ingress connector** to this repo, written
 so a coding agent (or a person) can follow it end to end. A connector turns one
@@ -16,22 +16,21 @@ pub trait FrameParser: Send + Sync + 'static {
 ```
 
 `frame` is one unit as delivered by the configured transport. Return zero or more
-canonical `Event`s. That is the whole contract.
+canonical `Event`s.
 
 ## Non-negotiable rules
 
-1. **Losslessness — seal the raw frame.** Put the exact bytes that produced the
+1. **Losslessness: seal the raw frame.** Put the exact bytes that produced the
    event into `Event.payload` (`.payload(raw)`), verbatim. Never decide a field is
    worthless by dropping it: anything you don't decode today must survive in the
-   payload for a later ontology to extract. *A connector must not decide what is
-   valuable.*
+   payload for a later ontology to extract.
 2. **Emit every decoded field as an attribute, and nothing as metadata.** Use
    `.attribute(key, value)`. Core sorts them: an attribute the site's ontology
    declares, with a valid value, stays governed; Core moves any other into
    metadata and still accepts the event. Do **not** consult the ontology to
    decide where a field goes. Keep an event to at most 64 fields and 4,096
    bytes in a value; the runtime drops one that is over. Absent stays absent:
-   never invent a default (including hostility — emit it only if the operator
+   never invent a default (including hostility: emit it only if the operator
    configured one).
 3. **Canonical names + units.** Declared attributes have declared units. Normalise
    to them (speed → m/s, vertical_rate → m/s, altitude → metres, angles → degrees)
@@ -43,20 +42,20 @@ canonical `Event`s. That is the whole contract.
 4. **Native identity → `source_uid`.** Emit the feed's own id (ICAO, MMSI, sysid,
    tail number, track number) as the `source_uid` attribute, so Core keeps
    each platform its own track. The event `id` is always a fresh UUID (`.new_id()`).
-5. **Untrusted edge — never panic, never fabricate.** Bounds-check every read.
+5. **Untrusted input: never panic, never fabricate.** Bounds-check every read.
    Every failure is a typed error variant, not a panic or an unwrap on input. Reject
    malformed/oversized frames fail-closed.
 6. **Any per-entity buffer must be bounded** (drop-oldest over a cap) and, if it
    drops, mark the event `payload_truncated=true` and count it. Only needed for
-   connectors that correlate across frames — see `adsb`/`ais-nmea`.
+   connectors that correlate across frames: see `adsb`/`ais-nmea`.
 
 ## Which worked example to copy
 
 - **Binary / bit-packed** (STANAG, TLV, framed records): copy **`klv`** (MISB ST
   0601, tag-length-value) for a tag-based format, **`gmti`** (STANAG 4607) for an
-  existence-mask / segmented-packet format, **`asterix`** (EUROCONTROL CAT021/048/062 — FSPEC + compound items), or **`stanag4586`** (NATO UAS Control DLI — fixed-field big-endian wrapper + checksum, multi-message datagram).
+  existence-mask / segmented-packet format, **`asterix`** (EUROCONTROL CAT021/048/062: FSPEC + compound items), or **`stanag4586`** (NATO UAS Control DLI: fixed-field big-endian wrapper + checksum, multi-message datagram).
 - **XML** (situational-awareness / track feeds): copy **`tak-cot`** (Cursor-on-Target)
-  for a flat attribute form, or **`stanag4676`** (NATO ISR Tracking — nested
+  for a flat attribute form, or **`stanag4676`** (NATO ISR Tracking: nested
   nitsRoot/track/segment/tp, namespace-prefix-agnostic, one event per track point).
 - **Line/text records** (JSON, CSV, NMEA-like): copy **`ais-nmea`**, or use the
   config-driven **`generic`** connector with no new code at all if the feed is
@@ -86,10 +85,10 @@ rust/connectors/<name>/
 ```
 
 Then add `"<name>"` to `members` in `rust/connectors/Cargo.toml`. Transports are
-config, not code — never write socket/file I/O; pick a `[transport]` kind in the
+config, so never write socket or file I/O; pick a `[transport]` kind in the
 TOML: `udp`, `udp-multicast`, `tcp-client`, `tcp-server`, `http-server`, `file`,
 `dir`, `exec`, `stdin`, `pcap-replay`, `serial`, `mqtt`, `rest-poll`, `ws-client`,
-`dds`. The README's transport table says what each needs. `tcp-client`,
+`dds`. [docs/transports.md](docs/transports.md) says what each needs. `tcp-client`,
 `tcp-server`, `stdin` and `file` take a `framing`: `line`, `length-delimited`
 (2-byte big-endian prefix) or `length-u32le` (4-byte little-endian prefix);
 `exec`, `serial` and `dir` are line-only. Add a new framing in

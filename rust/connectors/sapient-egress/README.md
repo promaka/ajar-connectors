@@ -92,6 +92,21 @@ The match is on the exact entity type, not its parents.
 
 ## Configuration
 
+### Join
+
+Whoever runs Ajar makes the invite. Keep the last part as it is: other channels are
+not signed, and the connector refuses what they carry.
+
+```sh
+ajar invite sapient-out-1 --consumer --connector sapient-egress --egress-subject 'ajar.egress.signed.>'
+```
+
+```sh
+sudo ajar-connectors join sapient-out-1.invite --target <fusion-node>:7777
+```
+
+### Settings
+
 `ajar-connectors join` writes the config: the first four keys come from the
 invite and from `join --target`, and the `[sapient]` table from the instance's
 `settings.toml`. To run the connector by hand, start from
@@ -113,15 +128,6 @@ are refused.
 | `[sapient] default_classification` | `Unknown` | classification for an entity type nothing else names |
 | `[sapient.location]` | none | `lat`, `lon`, `alt_m` (default 0): this node's position in status reports |
 | `[sapient.classification]` | empty | entity type to classification, over the built-in table |
-
-**Onboarding.** The operator invites a consumer with a subscribe-only
-certificate on the signed channel, and the machine running the connector joins
-with the fusion node as its target:
-
-```sh
-ajar invite sapient-out-1 --consumer --connector sapient-egress
-ajar-connectors join sapient-out-1.invite --target fusion-node.example:7777
-```
 
 Core publishes the signed channel from release 0.1.28.
 

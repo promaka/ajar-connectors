@@ -2,8 +2,7 @@
 apiVersion: v2
 name: connector
 description: >-
-  Deploy an Ajar connector into Kubernetes — the same clean way Core deploys
-  (pairs with the Core chart in promaka/ajar, deploy/helm/ajar). Generic: you
+  Deploy an Ajar connector into Kubernetes. You
   supply a connector image and its TOML config; the chart renders the config into
   a ConfigMap and passes it to the connector, wires the signing key (from a
   Secret), optional mTLS, and an optional egress-only-to-NATS NetworkPolicy. It

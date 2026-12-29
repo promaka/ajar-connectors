@@ -22,8 +22,7 @@ pub trait Connector {
 ///
 /// `modeled_fields` and `lossy_fields` state which canonical fields survive the
 /// translation and which are dropped or approximated. A round-trip test (canonical ->
-/// target -> canonical over the modeled fields) checks that claim; the repository's
-/// `cot-connector` example has one.
+/// target -> canonical over the modeled fields) checks that claim.
 pub trait OutboundProfile {
     /// Human-readable name of the target system, e.g. `"TAK"`.
     fn target(&self) -> &str;

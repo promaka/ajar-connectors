@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Regenerates go/eventpb/event.pb.go from the vendored event.proto. The output
-# is committed so consumers need only `go build` — run this after re-vendoring.
+# is committed so consumers need only `go build`. Run this after re-vendoring.
 #
 # Requires: protoc and protoc-gen-go on PATH
 #   brew install protobuf

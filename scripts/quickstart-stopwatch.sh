@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 #
-# The quickstart stopwatch: a stranger, this checkout, and the README's
-# prebuilt-connector path (section 4) - measured, from nothing to the first
-# governed event verified and stored by the sink. CI fails if the path breaks
-# or the clock passes the budget; the seconds are the number we publish.
-#
-# Every command here mirrors a documented step; if the docs drift, this
-# breaks, which is the point.
+# The quickstart stopwatch: a stranger, this checkout, and a connector run by
+# hand - measured, from nothing to the first governed event verified and stored
+# by the sink. CI fails if the path breaks or the clock passes the budget; the
+# seconds are the number we publish.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,13 +16,13 @@ trap 'pkill -P $$ 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
 t0=$(date +%s)
 
-# README section 4, step 4: build the connector (plus the sink that stands in
+# Build the connector (plus the sink that stands in
 # for Core locally, and ajar-connectors for its check).
 cargo build --release --manifest-path rust/connectors/Cargo.toml \
   -p ajar-ais-nmea -p ajar-sink -p ajar-connectors
 BIN=rust/connectors/target/release
 
-# Section 4, step 2: copy the example config; step 3: edit four values.
+# Copy the example config and edit four values.
 cp rust/connectors/ais-nmea/ais-nmea.example.toml "$WORK/ais.toml"
 python3 - "$WORK" "$PORT" "$UDP_PORT" <<'PY'
 import re, sys
@@ -60,7 +57,7 @@ SINK
 "$BIN/ajar-sink" run "$WORK/sink.toml" &>"$WORK/sink.log" &
 disown -a
 
-# Section 7f: the check signs off the setup before the connector runs.
+# The check signs off the setup before the connector runs.
 "$BIN/ajar-connectors" check --config "$WORK/ais.toml"
 
 # Run the connector and feed it one real AIS sentence over UDP.

@@ -10,7 +10,7 @@ pub fn load(path: &str) -> anyhow::Result<SigningKey> {
             anyhow::anyhow!(
                 "signing key {path} not found. `ajar-connectors join <invite>` places it \
                  in the instance; a key you generated yourself goes at this path as 32 raw \
-                 bytes or 64 hex characters (onboarding guide, Keys)"
+                 bytes or 64 hex characters (docs/deploy.md, Make your own keys)"
             )
         } else {
             anyhow::anyhow!("reading signing key {path}: {e}")

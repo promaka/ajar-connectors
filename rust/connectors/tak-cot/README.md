@@ -5,7 +5,7 @@ Ingress connector for **Cursor-on-Target (CoT)**, the situational-awareness XML
 that ATAK, WinTAK and TAK-aware sensors broadcast. Each CoT `<event>` becomes one
 canonical Ajar event, sealed with the connector's Ed25519 key and published to
 `<subject_prefix>.<source_id>` on Core's NATS. Nothing on the TAK side changes.
-See [HOW_IT_WORKS.md](../../../HOW_IT_WORKS.md) for the seal and ingest path.
+See [How it works](../../../docs/how-it-works.md) for the seal and ingest path.
 
 ## Input
 
@@ -73,7 +73,7 @@ see Behaviour; 0 when absent.
 **Payload**: the CoT frame, byte for byte.
 
 The attribute reference for all connectors is
-[ATTRIBUTES.md](../ATTRIBUTES.md).
+[Mapping](../../../docs/mapping-to-mim.md).
 
 ## Configuration
 

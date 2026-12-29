@@ -41,7 +41,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
 {{/* Image ref: pin by digest when set, else by an explicit tag. A floating
-     "latest" (or no tag) is rejected — production must pin a real version. */}}
+     "latest" (or no tag) is rejected. */}}
 {{- define "connector.repository" -}}
 {{- if .Values.image.repository -}}
 {{- .Values.image.repository -}}
@@ -57,7 +57,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if .Values.image.digest -}}
 {{- printf "%s@%s" $repo .Values.image.digest -}}
 {{- else if or (not .Values.image.tag) (eq .Values.image.tag "latest") -}}
-{{- fail "image.digest or an explicit image.tag is required (a pinned version, not \"latest\") — set image.digest=sha256:… (recommended) or image.tag=1.0.0" -}}
+{{- fail "image.digest or an explicit image.tag is required (a pinned version, not \"latest\"): set image.digest=sha256:… (recommended) or image.tag=1.0.0" -}}
 {{- else -}}
 {{- printf "%s:%s" $repo .Values.image.tag -}}
 {{- end -}}
@@ -73,6 +73,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- else if .Values.connector.config -}}
 {{- printf "%s-config" (include "connector.fullname" .) -}}
 {{- else -}}
-{{- fail "connector.config is required — the connector's TOML, passed as its first argument (see each connector's <name>.example.toml). Or set connector.existingConfigMap to one you manage." -}}
+{{- fail "connector.config is required: the connector's TOML, passed as its first argument (see each connector's <name>.example.toml). Or set connector.existingConfigMap to one you manage." -}}
 {{- end -}}
 {{- end -}}

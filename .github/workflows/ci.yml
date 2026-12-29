@@ -258,9 +258,11 @@ jobs:
       - name: Vet and test examples
         working-directory: go/examples
         run: go vet ./... && go test ./...
-      - name: Dry-run synthetic-radar example
+      - name: Dry-run the template
         working-directory: go/examples
-        run: go run ./synthetic-radar -dry-run -ticks 2
+        run: |
+          echo '{"lat":26.4,"lon":50.9,"alt_m":11000,"quality":0.9}' \
+            | go run ./connector-template -dry-run
 
   cpp:
     name: cmake build + conformance (desktop protoc-C++)
@@ -324,5 +326,7 @@ jobs:
         run: python -m pytest -q
       - name: Run conformance gate
         run: PYTHONPATH=. python conformance/golden_vectors.py
-      - name: Dry-run synthetic-radar example
-        run: PYTHONPATH=. python examples/synthetic_radar.py --dry-run --ticks 2
+      - name: Dry-run the template
+        run: |
+          echo '{"lat":26.4,"lon":50.9,"alt_m":11000,"quality":0.9}' \
+            | PYTHONPATH=. python examples/connector_template.py --dry-run

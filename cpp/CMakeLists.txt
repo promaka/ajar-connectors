@@ -79,13 +79,6 @@ target_link_libraries(ajar_connector PUBLIC ${AJAR_PROTOBUF_LIB} ajar_crypto)
 # (find_package) use the same name: ajar_connector::ajar_connector.
 add_library(ajar_connector::ajar_connector ALIAS ajar_connector)
 
-# Reference connector example.
-add_library(cot_connector STATIC examples/cot_connector.cpp)
-target_link_libraries(cot_connector PUBLIC ajar_connector)
-
-add_executable(first_connector examples/first_connector.cpp)
-target_link_libraries(first_connector PRIVATE cot_connector)
-
 # Conformance gate.
 add_executable(conformance conformance/golden_vectors.cpp)
 target_include_directories(conformance PRIVATE conformance vendor/sha256)
@@ -93,7 +86,6 @@ target_link_libraries(conformance PRIVATE ajar_connector ajar_crypto)
 target_compile_definitions(conformance PRIVATE
   AJAR_CONTRACT_DIR="${CONTRACT_DIR}")
 
-# Round-trip test for the example.
 add_executable(validate_test conformance/validate_test.cpp)
 target_link_libraries(validate_test PRIVATE ajar_connector)
 
@@ -103,22 +95,12 @@ target_link_libraries(verify_test PRIVATE ajar_connector)
 add_executable(consumer_test conformance/consumer_test.cpp)
 target_link_libraries(consumer_test PRIVATE ajar_connector)
 
-add_executable(cot_roundtrip examples/cot_roundtrip.cpp)
-target_link_libraries(cot_roundtrip PRIVATE cot_connector)
-
-# Streaming example over the NATS C client (cnats), built only when cnats is
-# found. Only this example links it.
+# The template publishes through the NATS C client (cnats) when it is found.
 find_package(cnats CONFIG QUIET)
 if(cnats_FOUND)
   # cnats' imported target pulls in OpenSSL + Threads; make those targets exist.
   find_package(Threads REQUIRED)
   find_package(OpenSSL REQUIRED)
-  add_executable(synthetic_radar examples/synthetic_radar.cpp)
-  target_link_libraries(synthetic_radar PRIVATE ajar_connector cnats::nats)
-  message(STATUS "cnats found: building synthetic_radar example")
-else()
-  message(STATUS "cnats not found: skipping synthetic_radar example "
-                 "(install nats.c / `brew install cnats` to build it)")
 endif()
 
 # Minimal copy-me template (the C++ counterpart of rust/examples/connector-template).
@@ -149,16 +131,13 @@ target_compile_definitions(embedded_conformance PRIVATE AJAR_CONTRACT_DIR="${CON
 
 enable_testing()
 add_test(NAME conformance COMMAND conformance)
-add_test(NAME cot_roundtrip COMMAND cot_roundtrip)
 add_test(NAME validate COMMAND validate_test)
 add_test(NAME seal_verify COMMAND verify_test)
 add_test(NAME consumer_handler COMMAND consumer_test)
 add_test(NAME template_check COMMAND connector_template --check)
 add_test(NAME embedded_conformance COMMAND embedded_conformance)
-if(cnats_FOUND)
-  # Broker-free smoke: builds + seals a couple of ticks and exits.
-  add_test(NAME synthetic_radar_dry_run COMMAND synthetic_radar --dry-run --ticks 2)
-endif()
+add_test(NAME template_dry_run
+  COMMAND sh -c "echo '26.4 50.9 11000 0.9' | $<TARGET_FILE:connector_template> --dry-run")
 
 # Install and find_package support, for a vendor's own CMake project:
 #   find_package(ajar_connector CONFIG REQUIRED)

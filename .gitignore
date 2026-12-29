@@ -9,7 +9,7 @@ cpp/build
 *.egg-info
 .pytest_cache
 
-# Secrets — never commit a connector's signing material or any key/cert.
+# Keys, certificates and other secrets.
 # gen-connector-key.sh writes <name>.key and <name>.seed into the working dir.
 *.key
 *.seed
@@ -23,8 +23,8 @@ cpp/build
 .env.*
 *.creds
 
-# Cargo.lock is committed on purpose: byte-compatibility is the product, so we
-# pin the exact dependency graph the golden vectors were verified against.
+# Cargo.lock is committed, to pin the dependencies the golden vectors were
+# verified against.
 
 # IDE settings
 .vscode/*

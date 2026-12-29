@@ -114,6 +114,31 @@ Values are not reinterpreted: the deployment's policy owns the vocabulary.
 
 ## Configuration
 
+### Join
+
+Whoever runs Ajar makes the invite. Keep the last part as it is: other channels are
+not signed, and the connector refuses what they carry.
+
+```sh
+ajar invite web-1 --consumer --connector generic-egress --egress-subject 'ajar.egress.signed.>'
+```
+
+Say which fields the service wants. Save this as `settings.toml`:
+
+```toml
+[mapping]
+trackId = "meta:source_uid"
+latitude = "lat"
+longitude = "lon"
+```
+
+```sh
+sudo ajar-connectors join web-1.invite --settings settings.toml \
+  --target https://consumer.example.com/ajar/events
+```
+
+### Settings
+
 `ajar-connectors join` writes the config: the first four keys come from the
 invite and from `join --target`, and the rest from the instance's
 `settings.toml`. To run the connector by hand, start from

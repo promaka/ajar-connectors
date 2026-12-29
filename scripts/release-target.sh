@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Resolve a per-package release tag to what it builds, and refuse a tag that
-# cannot produce an honest release. Each connector is versioned on its own:
+# does not match what it would release. Each connector is versioned on its own:
 #
 #   <name>-vX.Y.Z    the crate ajar-<name> (or <name> in rust/examples) carrying
 #                    [package.metadata.ajar] release = true at version X.Y.Z

@@ -1,4 +1,4 @@
-# Vendored contract — provenance
+# Vendored contract: provenance
 
 These files are copied verbatim from the Ajar core repo (private). Do not edit
 them here; re-vendor from core when the contract version changes.
@@ -19,4 +19,12 @@ on the six core-blessed vectors and a live core loopback) to cover the
 vector regeneration (`AJAR_BLESS_VECTORS=1`) to make it core-authoritative.
 
 The SDK MUST reproduce every `canonicalSha256` and `sealedSha256` in vectors.json
-(signing seed is the published TEST seed — never production).
+(signing seed is the published test seed, never for production).
+
+To re-vendor, copy the changed files here, bump `CONTRACT_VERSION` if the wire
+changed, update the commit above, and refresh the hashes:
+
+```bash
+shasum -a 256 $(awk '{print $2}' scripts/contract.sha256) > contract.sha256.new
+mv contract.sha256.new scripts/contract.sha256
+```

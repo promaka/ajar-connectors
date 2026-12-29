@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 #
-# The "Overview" table in CONNECTORS.md names each released package's latest
-# version and links its release. Fail when a row is missing or names a version
-# other than the one in the package's Cargo.toml (or Chart.yaml), so the table is
+# The connector tables in README.md name each released package's latest
+# version and link its release. Fail when a row is missing or names a version
+# other than the one in the package's Cargo.toml (or Chart.yaml), so the row is
 # updated in the PR that bumps the version.
 #
 # Usage:  scripts/check-catalogue.sh
@@ -11,7 +11,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-doc=CONNECTORS.md
+doc=README.md
 failed=0
 
 expect() { # <tag-name> <version>

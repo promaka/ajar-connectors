@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Overlay: put the sink on the host network so its CoT multicast reaches TAK
-# clients on the LAN (Linux hosts only — Docker Desktop cannot host-network).
+# clients on the LAN (Linux hosts only: Docker Desktop has no host network).
 #
 #   docker compose -f deploy/dev/compose.yml -f deploy/dev/compose.map.yml up --build
 services:

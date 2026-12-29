@@ -157,11 +157,11 @@ class EventBuilder {
 };
 
 // Mapping validation against the vendored ontology, for use at startup. Ajar
-// rejects an entity type the ontology does not declare and quarantines an
-// undeclared attribute (or rejects the event on a strict site); these checks
-// report that before any event is built. They are advisory and never throw:
-// refusing to start on faults is the embedder's decision. The ontology is compiled
-// in from vendor/contract/ontology.json, so validation is offline.
+// rejects an entity type the ontology does not declare and moves an undeclared
+// attribute to metadata; these checks report that before any event is built.
+// They are advisory and never throw: refusing to start on faults is the
+// embedder's decision. The ontology is compiled in from
+// vendor/contract/ontology.json, so validation is offline.
 
 // One thing a declared mapping gets wrong.
 struct ValidationFault {

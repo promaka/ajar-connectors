@@ -40,9 +40,8 @@ Every other tag is skipped and stays in the payload.
 Transports: `udp` with one set per datagram, as in the example config, or a
 stream transport such as `tcp-server` with `framing = "length-delimited"`.
 
-The input is extracted KLV, not an MPEG-TS stream. See
-[CONNECTORS.md](../../../CONNECTORS.md#ajar-klv-stanag-4609--misb-st-0601) for
-how to extract it.
+The input is extracted KLV, not an MPEG-TS stream. Extract the
+KLV from a video stream first, with an MPEG-TS demuxer that forwards it over UDP.
 
 ## Output
 

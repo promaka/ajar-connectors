@@ -5,7 +5,7 @@ FROM rust:1.99.1-bookworm AS build
 WORKDIR /build
 COPY rust ./rust
 COPY vendor ./vendor
-RUN cargo build --release --manifest-path rust/connectors/Cargo.toml -p ajar-sink
+RUN cargo build --release --manifest-path rust/connectors/Cargo.toml -p ajar-sink && mkdir /empty
 
 FROM gcr.io/distroless/cc-debian12:nonroot
 LABEL org.opencontainers.image.title="ajar-sink (development)" \
@@ -13,5 +13,8 @@ LABEL org.opencontainers.image.title="ajar-sink (development)" \
       org.opencontainers.image.source="https://github.com/promaka/ajar-connectors" \
       org.opencontainers.image.licenses="Apache-2.0"
 COPY --from=build /build/rust/connectors/target/release/ajar-sink /usr/local/bin/ajar-sink
+# A new volume takes the owner of the folder it covers, and the sink is not root.
+COPY --from=build --chown=65532:65532 /empty /keys
+COPY --from=build --chown=65532:65532 /empty /var/lib/ajar
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/ajar-sink"]

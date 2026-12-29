@@ -20,6 +20,6 @@ Reminders:
   * source_id must equal the AJAR_SOURCE_ID Ajar registered for this connector.
   * The signing Secret must hold the 32-byte seed whose public key Ajar registered.
 {{- if .Values.signingSeed.create }}
-  * signingSeed.create is ON — DEV only. For production use signingSeed.existingSecret
+  * signingSeed.create is on, for development only. For production use signingSeed.existingSecret
     backed by your secret manager.
 {{- end }}

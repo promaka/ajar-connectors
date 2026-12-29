@@ -27,7 +27,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/promaka/ajar-connectors"
-Documentation = "https://github.com/promaka/ajar-connectors/blob/main/docs/embedding-python.md"
+Documentation = "https://github.com/promaka/ajar-connectors/blob/main/python/README.md"
 "Wire contract" = "https://github.com/promaka/ajar-connectors/blob/main/docs/wire-contract-v1.md"
 Source = "https://github.com/promaka/ajar-connectors"
 Changelog = "https://github.com/promaka/ajar-connectors/blob/main/CHANGELOG.md"

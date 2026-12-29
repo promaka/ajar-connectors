@@ -4,7 +4,7 @@
 All notable changes to this project are recorded here. The format is based on
 Keep a Changelog (https://keepachangelog.com).
 
-Two version lines are tracked here (see COMPATIBILITY.md):
+Two version lines are tracked here (see docs/how-it-works.md):
 
 - **SDK** — semantic versions (`v0.x` for now), one number across Rust, Go,
   Python and C++, released as the tag `vX.Y.Z`. The source API may change between
@@ -32,7 +32,9 @@ entries below 0.6.5 cover the whole suite as it was then released together.
 ### Changed
 
 - SDK documentation clean-up in Rust, Go, Python and C++, and `SealError` in Rust now
-  uses `thiserror` with the same error text. No API or wire change.
+  uses `thiserror` with the same error text. No wire change.
+- Rust: the `consumer` feature uses `async-nats` 0.53. A program that passes its own
+  `async_nats::Client` moves to 0.53 as well.
 
 ## [0.6.5] - 2026-10-24
 

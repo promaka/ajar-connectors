@@ -9,6 +9,8 @@ CONTRIBUTING.md, "Releases").
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-26
+
 ### Changed
 
 - Breaking: the config uses the shape every egress connector shares, which

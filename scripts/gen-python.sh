@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Regenerates python/ajar_connector/event_pb2.py from the vendored event.proto.
-# The output is committed so consumers need only `pip install` — run this after
+# The output is committed so consumers need only `pip install`. Run this after
 # re-vendoring the contract.
 #
 # Requires: protoc (brew install protobuf)

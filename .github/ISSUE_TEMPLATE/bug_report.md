@@ -27,4 +27,4 @@ labels: bug
 
 ### Conformance output (if relevant)
 
-<!-- Paste the result of your language's conformance gate (ONBOARDING.md, section 9). -->
+<!-- Paste the result of your language's conformance gate (docs/wire-contract-v1.md, section 6). -->
